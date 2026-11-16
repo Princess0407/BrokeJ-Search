@@ -27,6 +27,10 @@ class ClaimCorrectionRequest(BaseModel):
     note: str = ""
 
 
+class RejectResumeRequest(BaseModel):
+    reason: str = ""
+
+
 def create_app(runtime: Runtime | None = None) -> FastAPI:
     runtime = runtime or create_runtime()
     app = FastAPI(title="BrokeJ-Search API", version="0.1.0")
@@ -135,6 +139,28 @@ def create_app(runtime: Runtime | None = None) -> FastAPI:
             classification=request.classification,
             note=request.note,
         )
+
+    @app.post("/candidates/{candidate_id}/jobs/{job_id}/resume", status_code=201)
+    def generate_resume(candidate_id: str, job_id: str) -> dict[str, Any]:
+        return runtime.tailoring.generate(candidate_id, job_id).model_dump(mode="json")
+
+    @app.get("/candidates/{candidate_id}/resumes")
+    def list_resumes(candidate_id: str) -> list[dict[str, Any]]:
+        return [r.model_dump(mode="json") for r in runtime.tailoring.list_for_candidate(candidate_id)]
+
+    @app.get("/candidates/{candidate_id}/resumes/{resume_id}")
+    def get_resume(candidate_id: str, resume_id: str) -> dict[str, Any]:
+        return runtime.tailoring.get(resume_id).model_dump(mode="json")
+
+    @app.post("/candidates/{candidate_id}/resumes/{resume_id}/approve")
+    def approve_resume(candidate_id: str, resume_id: str) -> dict[str, Any]:
+        return runtime.tailoring.approve(resume_id).model_dump(mode="json")
+
+    @app.post("/candidates/{candidate_id}/resumes/{resume_id}/reject")
+    def reject_resume(
+        candidate_id: str, resume_id: str, request: RejectResumeRequest
+    ) -> dict[str, Any]:
+        return runtime.tailoring.reject(resume_id, request.reason).model_dump(mode="json")
 
     return app
 

@@ -664,3 +664,40 @@ class BenchmarkResult(Base):
     metrics: Mapped[dict[str, Any]] = mapped_column(JSON)
     limitations: Mapped[list[str]] = mapped_column(JSON, default=list)
     run_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class ResumeTemplate(Base):
+    __tablename__ = "resume_templates"
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    name: Mapped[str] = mapped_column(String(255), unique=True)
+    path_key: Mapped[str] = mapped_column(String(512))
+    template_hash: Mapped[str] = mapped_column(String(64))
+    is_active: Mapped[bool] = mapped_column(Boolean, default=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class TailoredResume(Base):
+    __tablename__ = "tailored_resumes"
+    __table_args__ = (
+        UniqueConstraint("candidate_id", "job_id", "profile_version_id", "engine_version"),
+    )
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    candidate_id: Mapped[str] = mapped_column(ForeignKey("candidates.id"), index=True)
+    job_id: Mapped[str] = mapped_column(ForeignKey("jobs.id"), index=True)
+    profile_version_id: Mapped[str] = mapped_column(ForeignKey("profile_versions.id"))
+    template_id: Mapped[str | None] = mapped_column(ForeignKey("resume_templates.id"))
+    engine_version: Mapped[str] = mapped_column(String(64))
+    content_snapshot: Mapped[dict[str, Any]] = mapped_column(JSON)
+    source_tex: Mapped[str | None] = mapped_column(Text)
+    source_tex_hash: Mapped[str | None] = mapped_column(String(64))
+    compilation_status: Mapped[str] = mapped_column(String(32), default="pending")
+    compilation_log: Mapped[str | None] = mapped_column(Text)
+    pdf_path: Mapped[str | None] = mapped_column(Text)
+    validation_result: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict)
+    change_report: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict)
+    approval_status: Mapped[str] = mapped_column(String(32), default="pending_review")
+    approved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utcnow, onupdate=utcnow
+    )
