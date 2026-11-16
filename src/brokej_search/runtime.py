@@ -9,6 +9,7 @@ from brokej_search.database.base import make_engine, make_session_factory
 from brokej_search.discovery.service import DiscoveryService
 from brokej_search.evaluation.service import EvaluationService
 from brokej_search.github.service import GitHubService
+from brokej_search.tailoring.service import TailoringService
 
 
 @dataclass
@@ -20,6 +21,7 @@ class Runtime:
     discovery: DiscoveryService
     evaluation: EvaluationService
     github: GitHubService
+    tailoring: TailoringService
 
 
 def create_runtime(settings: Settings | None = None) -> Runtime:
@@ -34,4 +36,5 @@ def create_runtime(settings: Settings | None = None) -> Runtime:
         discovery=DiscoveryService(factory, settings),
         evaluation=EvaluationService(factory),
         github=GitHubService(factory),
+        tailoring=TailoringService(factory, settings),
     )
