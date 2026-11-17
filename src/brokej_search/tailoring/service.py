@@ -40,6 +40,11 @@ class TailoringService:
         self._engine = engine or TailoringEngine()
         self._adapter = LatexAdapter()
 
+    # Default template location — populated during M5 follow-up; excluded from git via data/
+    _DEFAULT_TEMPLATE = (
+        Path(__file__).resolve().parents[4] / "data" / "templates" / "original_template.tex"
+    )
+
     def generate(
         self,
         candidate_id: str,
@@ -47,6 +52,8 @@ class TailoringService:
         template_path: Path | None = None,
     ) -> TailoredResumeResult:
         """Generate a tailored resume. Idempotent: same candidate/job/profile/engine → same record."""  # noqa: E501
+        if template_path is None and self._DEFAULT_TEMPLATE.exists():
+            template_path = self._DEFAULT_TEMPLATE
         with self.factory.begin() as session:
             candidate = session.get(Candidate, candidate_id)
             job = session.get(Job, job_id)
@@ -197,6 +204,8 @@ class TailoringService:
             {e.entity_id for e in plan.selected_experiences}
             | {e.entity_id for e in plan.selected_projects}
             | {e.entity_id for e in plan.selected_education}
+            | {e.entity_id for e in plan.selected_open_source}
+            | {e.entity_id for e in plan.selected_achievements}
         )
         included = [
             {"entity_id": e.id, "entity_type": e.entity_type, "identity_key": e.identity_key}
