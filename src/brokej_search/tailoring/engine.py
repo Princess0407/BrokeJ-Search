@@ -96,6 +96,14 @@ class TailoringEngine:
             [e for e in entities if e.entity_type == "education"],
             key=lambda e: (e.display_order,),
         )
+        contributions = sorted(
+            [e for e in entities if e.entity_type == "contribution"],
+            key=lambda e: (-entity_scores[e.id], e.display_order),
+        )
+        achievements = sorted(
+            [e for e in entities if e.entity_type == "achievement"],
+            key=lambda e: (e.display_order,),
+        )
 
         selected_exp = [
             self._select_entity(session, e, entity_scores[e.id], entity_req_support[e.id])
@@ -109,6 +117,14 @@ class TailoringEngine:
             self._select_entity(session, e, entity_scores[e.id], entity_req_support[e.id])
             for e in education
         ]
+        selected_oss = [
+            self._select_entity(session, e, entity_scores[e.id], entity_req_support[e.id])
+            for e in contributions
+        ]
+        selected_ach = [
+            self._select_entity(session, e, entity_scores[e.id], entity_req_support[e.id])
+            for e in achievements
+        ]
 
         # Build skill list — only skills with evidence classification
         selected_skills = self._select_skills(session, skills, required_names)
@@ -118,6 +134,8 @@ class TailoringEngine:
             {e.entity_id for e in selected_exp}
             | {e.entity_id for e in selected_proj}
             | {e.entity_id for e in selected_edu}
+            | {e.entity_id for e in selected_oss}
+            | {e.entity_id for e in selected_ach}
         )
         coverage, missing, unsupported = self._coverage(
             requirements, entity_req_support, all_entity_ids_included, skills, required_names
@@ -140,6 +158,8 @@ class TailoringEngine:
             selected_projects=selected_proj,
             selected_education=selected_edu,
             selected_skills=selected_skills,
+            selected_open_source=selected_oss,
+            selected_achievements=selected_ach,
             objective_summary=summary,
             requirements_addressed=coverage,
             requirements_missing=missing,
@@ -272,7 +292,71 @@ class TailoringEngine:
             statements=statements,
             relevance_score=score,
             supporting_requirements=req_ids,
+            metadata=self._load_entity_metadata(session, entity),
         )
+
+    def _load_entity_metadata(self, session: Session, entity: ProfileEntity) -> dict:
+        from brokej_search.database.models import (
+            Achievement,
+            Contribution,
+            Education,
+            Experience,
+            Project,
+        )
+
+        etype = entity.entity_type
+        if etype == "experience":
+            exp = session.get(Experience, entity.id)
+            if exp:
+                return {
+                    "organization": exp.organization,
+                    "role": exp.role,
+                    "location": exp.location,
+                    "work_arrangement": exp.work_arrangement,
+                    "start_date": exp.start_date.isoformat() if exp.start_date else None,
+                    "end_date": exp.end_date.isoformat() if exp.end_date else None,
+                    "employment_type": exp.employment_type,
+                }
+        elif etype == "project":
+            proj = session.get(Project, entity.id)
+            if proj:
+                return {
+                    "name": proj.name,
+                    "short_description": proj.short_description,
+                    "repository_url": proj.repository_url,
+                }
+        elif etype == "education":
+            edu = session.get(Education, entity.id)
+            if edu:
+                return {
+                    "institution": edu.institution,
+                    "degree": edu.degree,
+                    "discipline": edu.discipline,
+                    "location": edu.location,
+                    "start_date": edu.start_date.isoformat() if edu.start_date else None,
+                    "end_date": edu.end_date.isoformat() if edu.end_date else None,
+                    "expected_graduation": edu.expected_graduation,
+                }
+        elif etype == "contribution":
+            contrib = session.get(Contribution, entity.id)
+            if contrib:
+                return {
+                    "repository": contrib.repository,
+                    "reference": contrib.reference,
+                    "contribution_type": contrib.contribution_type,
+                    "evidence_url": contrib.evidence_url,
+                    "status": contrib.status,
+                }
+        elif etype == "achievement":
+            ach = session.get(Achievement, entity.id)
+            if ach:
+                return {
+                    "name": ach.name,
+                    "organization": ach.organization,
+                    "achieved_year": ach.achieved_year,
+                    "description": ach.description,
+                }
+        return {}
 
     def _select_skills(
         self,
@@ -295,6 +379,7 @@ class TailoringEngine:
                     evidence_classification=best_class,
                     verification_status=skill.verification_status,
                     supporting_entity_ids=list(dict.fromkeys(entity_ids)),
+                    category=skill.catalog.category,
                 )
             )
         # Sort: required/direct first, then alphabetical

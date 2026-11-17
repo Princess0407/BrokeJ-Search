@@ -13,6 +13,7 @@ class SelectedEntity(BaseModel):
     statements: list[str]
     relevance_score: float = Field(ge=0, le=1)
     supporting_requirements: list[str]
+    metadata: dict = Field(default_factory=dict)
 
 
 class SelectedSkill(BaseModel):
@@ -20,6 +21,7 @@ class SelectedSkill(BaseModel):
     evidence_classification: str
     verification_status: str
     supporting_entity_ids: list[str]
+    category: str = "other"
 
 
 class RequirementCoverage(BaseModel):
@@ -39,6 +41,8 @@ class TailoringPlan(BaseModel):
     selected_projects: list[SelectedEntity] = Field(default_factory=list)
     selected_education: list[SelectedEntity] = Field(default_factory=list)
     selected_skills: list[SelectedSkill] = Field(default_factory=list)
+    selected_open_source: list[SelectedEntity] = Field(default_factory=list)
+    selected_achievements: list[SelectedEntity] = Field(default_factory=list)
     objective_summary: str | None = None
     requirements_addressed: list[RequirementCoverage] = Field(default_factory=list)
     requirements_missing: list[str] = Field(default_factory=list)
