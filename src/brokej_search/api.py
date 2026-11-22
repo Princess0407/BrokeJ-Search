@@ -146,7 +146,9 @@ def create_app(runtime: Runtime | None = None) -> FastAPI:
 
     @app.get("/candidates/{candidate_id}/resumes")
     def list_resumes(candidate_id: str) -> list[dict[str, Any]]:
-        return [r.model_dump(mode="json") for r in runtime.tailoring.list_for_candidate(candidate_id)]
+        return [
+            r.model_dump(mode="json") for r in runtime.tailoring.list_for_candidate(candidate_id)
+        ]
 
     @app.get("/candidates/{candidate_id}/resumes/{resume_id}")
     def get_resume(candidate_id: str, resume_id: str) -> dict[str, Any]:
