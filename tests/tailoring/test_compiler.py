@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from brokej_search.tailoring.compiler import compile_pdf
+from cairn.tailoring.compiler import compile_pdf
 
 
 def test_no_compiler_returns_no_compiler_status(tmp_path: Path, monkeypatch) -> None:

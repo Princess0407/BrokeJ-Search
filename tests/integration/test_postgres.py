@@ -7,14 +7,14 @@ from alembic.config import Config
 from sqlalchemy import create_engine, inspect, text
 
 from alembic import command
-from brokej_search.core.config import get_settings
+from cairn.core.config import get_settings
 
 
 def test_postgres_migrations_and_transactions(monkeypatch: pytest.MonkeyPatch) -> None:
-    url = os.environ.get("BROKEJ_TEST_POSTGRES_URL")
+    url = os.environ.get("CAIRN_TEST_POSTGRES_URL")
     if not url:
-        pytest.skip("set BROKEJ_TEST_POSTGRES_URL to run PostgreSQL integration coverage")
-    monkeypatch.setenv("BROKEJ_DATABASE_URL", url)
+        pytest.skip("set CAIRN_TEST_POSTGRES_URL to run PostgreSQL integration coverage")
+    monkeypatch.setenv("CAIRN_DATABASE_URL", url)
     get_settings.cache_clear()
     try:
         config = Config("alembic.ini")

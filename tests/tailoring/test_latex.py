@@ -6,14 +6,14 @@ from pathlib import Path
 
 import pytest
 
-from brokej_search.tailoring.engine import ENGINE_VERSION
-from brokej_search.tailoring.latex_adapter import (
+from cairn.tailoring.engine import ENGINE_VERSION
+from cairn.tailoring.latex_adapter import (
     LatexAdapter,
     TemplateRenderError,
     _fmt_date_range,
     escape_latex,
 )
-from brokej_search.tailoring.schemas import (
+from cairn.tailoring.schemas import (
     SelectedEntity,
     SelectedSkill,
     TailoringPlan,

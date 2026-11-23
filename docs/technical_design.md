@@ -116,6 +116,7 @@ Provider credentials remain optional and are never stored in source metadata or 
 class DocumentExtractor(Protocol):
     def extract(self, path: Path) -> ExtractedDocument: ...
 
+
 class ResumeParser(Protocol):
     def parse(self, document: ExtractedDocument) -> ParsedProfile: ...
 ```

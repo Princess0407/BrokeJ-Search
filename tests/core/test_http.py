@@ -1,7 +1,7 @@
 from datetime import UTC, datetime
 from email.utils import format_datetime
 
-from brokej_search.core.http import retry_after_seconds
+from cairn.core.http import retry_after_seconds
 
 
 def test_retry_after_delta_and_http_date_are_bounded() -> None:

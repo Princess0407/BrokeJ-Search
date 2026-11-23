@@ -4,15 +4,15 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from brokej_search.database.models import Job, new_id, utcnow
-from brokej_search.runtime import Runtime
+from cairn.database.models import Job, new_id, utcnow
+from cairn.runtime import Runtime
 
 
 def seed_candidate(runtime: Runtime, resume_path: Path, candidate_id: str = "candidate") -> str:
     """Ingest resume and return profile_version_id."""
     runtime.profiles.ingest_resume(candidate_id, resume_path)
     with runtime.factory() as session:
-        from brokej_search.database.models import Candidate
+        from cairn.database.models import Candidate
 
         c = session.get(Candidate, candidate_id)
         return c.current_profile_version_id  # type: ignore[return-value]

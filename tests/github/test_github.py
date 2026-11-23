@@ -7,8 +7,8 @@ import httpx
 import pytest
 from sqlalchemy import func, select
 
-from brokej_search.core.exceptions import ConnectorError, ConnectorSchemaError, GitHubRateLimitError
-from brokej_search.database.models import (
+from cairn.core.exceptions import ConnectorError, ConnectorSchemaError, GitHubRateLimitError
+from cairn.database.models import (
     Candidate,
     ClaimReconciliation,
     EntityStatement,
@@ -21,9 +21,9 @@ from brokej_search.database.models import (
     SourceDocument,
     SourceFragment,
 )
-from brokej_search.github.analysis import analyze_repository, reconcile_claim
-from brokej_search.github.client import GitHubClient
-from brokej_search.github.service import GitHubService, decode_content
+from cairn.github.analysis import analyze_repository, reconcile_claim
+from cairn.github.client import GitHubClient
+from cairn.github.service import GitHubService, decode_content
 
 
 def test_profile_lookup_and_repository_pagination() -> None:

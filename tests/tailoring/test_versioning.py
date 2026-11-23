@@ -6,8 +6,8 @@ from pathlib import Path
 
 from sqlalchemy import func, select
 
-from brokej_search.database.models import TailoredResume
-from brokej_search.runtime import Runtime
+from cairn.database.models import TailoredResume
+from cairn.runtime import Runtime
 
 from .helpers import seed_candidate, seed_job
 
@@ -50,7 +50,7 @@ def test_new_profile_version_detectable_as_stale(runtime: Runtime, resume_path: 
     # Second ingest is a semantic no-op — profile_version unchanged
     runtime.profiles.ingest_resume("candidate", resume_path)
     with runtime.factory() as session:
-        from brokej_search.database.models import Candidate
+        from cairn.database.models import Candidate
 
         c = session.get(Candidate, "candidate")
         current_pv = c.current_profile_version_id
@@ -59,7 +59,7 @@ def test_new_profile_version_detectable_as_stale(runtime: Runtime, resume_path: 
 
 
 def test_engine_version_stored(runtime: Runtime, resume_path: Path) -> None:
-    from brokej_search.tailoring.engine import ENGINE_VERSION
+    from cairn.tailoring.engine import ENGINE_VERSION
 
     seed_candidate(runtime, resume_path)
     job_id = seed_job(runtime)
