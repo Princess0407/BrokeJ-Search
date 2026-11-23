@@ -8,8 +8,8 @@ import pytest
 from alembic.config import Config
 
 from alembic import command
-from brokej_search.core.config import Settings, get_settings
-from brokej_search.runtime import Runtime, create_runtime
+from cairn.core.config import Settings, get_settings
+from cairn.runtime import Runtime, create_runtime
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -17,8 +17,8 @@ ROOT = Path(__file__).resolve().parents[1]
 @pytest.fixture
 def runtime(tmp_path: Path) -> Iterator[Runtime]:
     database_url = f"sqlite:///{tmp_path / 'test.db'}"
-    previous = os.environ.get("BROKEJ_DATABASE_URL")
-    os.environ["BROKEJ_DATABASE_URL"] = database_url
+    previous = os.environ.get("CAIRN_DATABASE_URL")
+    os.environ["CAIRN_DATABASE_URL"] = database_url
     get_settings.cache_clear()
     config = Config(str(ROOT / "alembic.ini"))
     config.set_main_option("script_location", str(ROOT / "alembic"))
@@ -28,9 +28,9 @@ def runtime(tmp_path: Path) -> Iterator[Runtime]:
     yield value
     value.engine.dispose()
     if previous is None:
-        os.environ.pop("BROKEJ_DATABASE_URL", None)
+        os.environ.pop("CAIRN_DATABASE_URL", None)
     else:
-        os.environ["BROKEJ_DATABASE_URL"] = previous
+        os.environ["CAIRN_DATABASE_URL"] = previous
     get_settings.cache_clear()
 
 

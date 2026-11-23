@@ -3,9 +3,9 @@ from logging.config import fileConfig
 from sqlalchemy import engine_from_config, pool
 
 from alembic import context
-from brokej_search.core.config import get_settings
-from brokej_search.database import models  # noqa: F401
-from brokej_search.database.base import Base
+from cairn.core.config import get_settings
+from cairn.database import models  # noqa: F401
+from cairn.database.base import Base
 
 config = context.config
 config.set_main_option("sqlalchemy.url", get_settings().database_url)

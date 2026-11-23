@@ -1,0 +1,40 @@
+from dataclasses import dataclass
+
+from sqlalchemy import Engine
+from sqlalchemy.orm import Session, sessionmaker
+
+from cairn.career_profile.service import ProfileService
+from cairn.core.config import Settings, get_settings
+from cairn.database.base import make_engine, make_session_factory
+from cairn.discovery.service import DiscoveryService
+from cairn.evaluation.service import EvaluationService
+from cairn.github.service import GitHubService
+from cairn.tailoring.service import TailoringService
+
+
+@dataclass
+class Runtime:
+    settings: Settings
+    engine: Engine
+    factory: sessionmaker[Session]
+    profiles: ProfileService
+    discovery: DiscoveryService
+    evaluation: EvaluationService
+    github: GitHubService
+    tailoring: TailoringService
+
+
+def create_runtime(settings: Settings | None = None) -> Runtime:
+    settings = settings or get_settings()
+    engine = make_engine(settings)
+    factory = make_session_factory(engine)
+    return Runtime(
+        settings=settings,
+        engine=engine,
+        factory=factory,
+        profiles=ProfileService(factory, settings),
+        discovery=DiscoveryService(factory, settings),
+        evaluation=EvaluationService(factory),
+        github=GitHubService(factory),
+        tailoring=TailoringService(factory, settings),
+    )

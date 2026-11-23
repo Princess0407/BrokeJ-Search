@@ -3,8 +3,8 @@ import asyncio
 import httpx
 from sqlalchemy import func, select
 
-from brokej_search.core.exceptions import ConnectorError
-from brokej_search.database.models import (
+from cairn.core.exceptions import ConnectorError
+from cairn.database.models import (
     Job,
     JobFieldObservation,
     JobLocation,
@@ -13,8 +13,8 @@ from brokej_search.database.models import (
     SourceCheckpoint,
     utcnow,
 )
-from brokej_search.discovery.connectors.base import JobConnector
-from brokej_search.discovery.schemas import ConnectorPage, JobObservation, SourceCreate
+from cairn.discovery.connectors.base import JobConnector
+from cairn.discovery.schemas import ConnectorPage, JobObservation, SourceCreate
 
 
 class StaticConnector(JobConnector):

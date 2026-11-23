@@ -6,7 +6,7 @@ It runs entirely on your machine. It does not submit applications. It does not s
 
 ## Current status
 
-Milestones 1–5 are implemented. The package, CLI, and environment prefix are still named `brokej_search` / `brokej` / `BROKEJ_`. These will be renamed in P1.
+Milestones 1–5 are implemented. P1 identity migration is complete: the package is `cairn`, the CLI command is `cairn`, and the environment prefix is `CAIRN_`.
 
 | Capability | Status |
 |---|---|
@@ -35,7 +35,7 @@ Milestones 1–5 are implemented. The package, CLI, and environment prefix are s
 uv sync --all-groups
 cp .env.example .env
 uv run alembic upgrade head
-uv run brokej --help
+uv run cairn --help
 ```
 
 Data is stored under `data/`. Databases, resume copies, templates, and exports are excluded from Git.
@@ -50,28 +50,28 @@ The template must contain `%%BROKEJ:section_name%%` markers at the positions whe
 
 ## Configuration
 
-Settings use the `BROKEJ_` prefix:
+Settings use the `CAIRN_` prefix. The legacy `BROKEJ_` prefix is accepted as a deprecated alias; `CAIRN_` takes precedence when both are set. `BROKEJ_` support will be removed in a future release.
 
 | Variable | Default | Purpose |
 |---|---|---|
-| `BROKEJ_DATABASE_URL` | `sqlite:///./data/brokej.db` | SQLAlchemy database URL |
-| `BROKEJ_SOURCE_STORAGE` | `./data/sources` | Private content-addressed source copies |
-| `BROKEJ_LOG_LEVEL` | `INFO` | Structured log level |
-| `BROKEJ_HTTP_TIMEOUT_SECONDS` | `20` | Connector timeout |
-| `BROKEJ_DISCOVERY_USER_AGENT` | local application identifier | Provider user agent |
-| `BROKEJ_DISCOVERY_INTERVAL_MINUTES` | `1440` | Recurring discovery interval |
-| `BROKEJ_SCHEDULER_TIMEZONE` | `UTC` | Scheduler timezone |
+| `CAIRN_DATABASE_URL` | `sqlite:///./data/brokej.db` | SQLAlchemy database URL |
+| `CAIRN_SOURCE_STORAGE` | `./data/sources` | Private content-addressed source copies |
+| `CAIRN_LOG_LEVEL` | `INFO` | Structured log level |
+| `CAIRN_HTTP_TIMEOUT_SECONDS` | `20` | Connector timeout |
+| `CAIRN_DISCOVERY_USER_AGENT` | local application identifier | Provider user agent |
+| `CAIRN_DISCOVERY_INTERVAL_MINUTES` | `1440` | Recurring discovery interval |
+| `CAIRN_SCHEDULER_TIMEZONE` | `UTC` | Scheduler timezone |
 
 Connector identifiers and non-secret settings are stored in the database. The implemented public connectors require no provider credentials.
 
 ## Career profile
 
 ```bash
-uv run brokej profile ingest --candidate primary --resume Resume-5.pdf
-uv run brokej profile show --candidate primary
-uv run brokej profile validate --candidate primary
-uv run brokej profile evidence --candidate primary --skill Python
-uv run brokej profile diff --candidate primary --from 1 --to 2
+uv run cairn profile ingest --candidate primary --resume Resume-5.pdf
+uv run cairn profile show --candidate primary
+uv run cairn profile validate --candidate primary
+uv run cairn profile evidence --candidate primary --skill Python
+uv run cairn profile diff --candidate primary --from 1 --to 2
 ```
 
 `profile show` omits contact fields by default. Use `--private` only in a trusted local terminal. Re-importing an identical semantic profile records a no-op and does not create a duplicate version.
@@ -81,28 +81,28 @@ uv run brokej profile diff --candidate primary --from 1 --to 2
 Register board identifiers explicitly; Cairn does not crawl for company boards:
 
 ```bash
-uv run brokej discovery source-add \
+uv run cairn discovery source-add \
   --name example-greenhouse --type greenhouse --board example --company "Example Inc"
-uv run brokej discovery source-add \
+uv run cairn discovery source-add \
   --name example-lever --type lever --board example --company "Example Inc" --region global
-uv run brokej discovery source-add \
+uv run cairn discovery source-add \
   --name example-ashby --type ashby --board example --company "Example Inc"
 
-uv run brokej discovery source-list
-uv run brokej discovery run
-uv run brokej discovery worker
+uv run cairn discovery source-list
+uv run cairn discovery run
+uv run cairn discovery worker
 ```
 
 ## Evaluation
 
 ```bash
-uv run brokej assess --candidate primary --job JOB_UUID
+uv run cairn assess --candidate primary --job JOB_UUID
 ```
 
 ## API (local only)
 
 ```bash
-uv run brokej serve --host 127.0.0.1 --port 8000
+uv run cairn serve --host 127.0.0.1 --port 8000
 ```
 
 The API is local-only. Do not bind publicly until authentication and transport security are added. OpenAPI documentation is available at `/docs` when running.
@@ -112,17 +112,17 @@ The API is local-only. Do not bind publicly until authentication and transport s
 ```bash
 uv run alembic current
 uv run alembic upgrade head
-uv run brokej db backup --output /tmp/brokej-backup.db
-uv run brokej db verify-backup --input /tmp/brokej-backup.db
+uv run cairn db backup --output /tmp/cairn-backup.db
+uv run cairn db verify-backup --input /tmp/cairn-backup.db
 ```
 
-Back up `BROKEJ_SOURCE_STORAGE` separately with equivalent private-file permissions.
+Back up `CAIRN_SOURCE_STORAGE` separately with equivalent private-file permissions.
 
 ## Development
 
 ```bash
 uv run pytest
-uv run pytest --cov=brokej_search
+uv run pytest --cov=cairn
 uv run ruff check .
 uv run ruff format --check .
 uv run mypy src

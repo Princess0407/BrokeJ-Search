@@ -1,6 +1,6 @@
-from brokej_search.database.models import Job
-from brokej_search.discovery.deduplication import canonicalize_url, evaluate
-from brokej_search.discovery.schemas import JobObservation
+from cairn.database.models import Job
+from cairn.discovery.deduplication import canonicalize_url, evaluate
+from cairn.discovery.schemas import JobObservation
 
 
 def _job(**changes):
