@@ -1,137 +1,114 @@
 # Product scope
 
-Status: implementation baseline for Milestones 1–3
-Last reviewed: 2026-11-11
+Status: Cairn P0 architecture freeze
+Last reviewed: 2026-11-22
 
-## Purpose
+## Product definition
 
-BrokeJ-Search is a resume-first backend that preserves a candidate's career facts and evidence, collects permitted job listings, and evaluates candidate fit using source-traceable evidence for human review. It does not submit applications.
+Cairn is a local-first job-search assistant that discovers permitted opportunities, evaluates them against a candidate's versioned career evidence and preferences, prepares transparent application materials, and keeps consequential decisions under explicit human control.
 
-The backend is a modular monolith. Its service layer is the product boundary. A command-line adapter, a scheduled worker, and future HTTP, TUI, and GUI clients must all call the same services rather than reimplement business rules.
+## Foundational promises
 
-## Milestone 1 outcomes
+1. The local product works without a hosted server.
+2. Core discovery and deterministic evaluation work without an LLM.
+3. Local inference is optional and user-configured.
+4. Remote inference is disabled until the user explicitly consents to the provider, data policy, and intended use.
+5. Every recommendation and generated factual claim is traceable to its supporting evidence.
+6. Job approval, material approval, and final application submission are distinct actions.
+7. Users own their local data and can inspect, correct, export, and back up it. A deletion workflow is planned; it is not yet implemented.
 
-Milestone 1 will provide:
+## Operating modes
 
-- A versioned candidate profile with separate education, employment/internship, project, open-source contribution, achievement, skill, and preference records.
-- Evidence edges that explain which work item demonstrates a skill, what the candidate did, which source supports it, and how the evidence is classified.
-- Conservative PDF resume ingestion with source locations, extraction status, ambiguity reporting, and pluggable extraction/parser interfaces.
-- Canonical skill names and aliases without inferring proficiency from keyword frequency.
-- Deterministic, idempotent updates that preserve older versions and never replace candidate-confirmed data with lower-trust extraction.
-- Machine-readable completeness and consistency reports that do not block incomplete profiles.
-- Read/update service interfaces usable without a frontend.
-- An example profile produced from the supplied resume.
+### No-LLM mode (default)
 
-## Milestone 2 outcomes
+This mode is the product. It is not a broken fallback.
 
-Milestone 2 will provide:
+**Currently working** (M1–M5 implementation):
+- Resume ingestion and versioned career profile
+- Evidence queries and skill normalization
+- Permitted job discovery (Greenhouse, Lever, Ashby)
+- Deterministic requirement decomposition and evaluation
+- Eligibility and hard-constraint checking
+- Evidence-backed recommendations
+- Resume tailoring plan (entity selection and ranking)
+- Database backup and export
 
-- A connector contract and working Greenhouse, Lever, and Ashby public-job-board connectors tested against saved fixtures.
-- A common job schema that preserves original descriptions, source snapshots, source-specific fields, and field-level origin.
-- Canonical jobs with one or more source appearances.
-- Conservative deterministic deduplication, including a review state for uncertain matches.
-- Durable source checkpoints, run history, retry records, rate limiting, and per-source failure isolation.
-- Listing lifecycle state and events, distinct from future application state.
-- Manual and recurring discovery through the same discovery service.
-- Restart-safe persistence in SQLite, with SQLAlchemy models kept portable to PostgreSQL.
+**Planned No-LLM capabilities** (not yet implemented; phases P7+):
+- Manual review workflow (TUI — P6)
+- Application packet preparation (structural content — P7)
+- Application tracking and answer vault (P7)
 
-## Milestone 3 outcomes
+### Local-LLM mode
 
-- Deterministic requirement decomposition with source references and retained uncertainty.
-- Requirement-level mapping to profile and opted-in public GitHub evidence.
-- Separate current qualification, growth potential, hard eligibility, confidence, and career-interest assessments.
-- Explainable recommendations and a deterministic critic that can request manual review.
-- A curated 30-case regression benchmark with documented limitations.
+User configures a local OpenAI-compatible inference endpoint (Ollama, vLLM, LM Studio, or similar). No candidate data is sent to a remote inference provider. Configuration is explicit; Cairn does not auto-detect local inference.
 
-## Initial candidate facts and trust boundary
+### Remote-LLM mode
 
-`Resume-5.pdf` is the initial source document. It is not independent verification. Facts extracted from it are stored with `resume_extracted` verification status unless the candidate later confirms them or an external source is deliberately verified.
+Disabled by default. Requires explicit per-provider opt-in. Each provider must have an associated privacy disclosure. No pooled shared keys. No hardcoded free-tier quotas or permanent credit promises.
 
-The initial profile may represent these resume-backed areas:
+## Current capabilities (implemented and verified)
 
-- Priyanka Tiwari, an Electronics and Communications Engineering undergraduate at Acharya Institute of Technology, with an expected graduation in May 2027.
-- A FOSSEE Summer Intern role at IIT Bombay from May through July 2026, associated with ICELang.
-- The provtrack and GXU-1 projects.
-- Contributions to `aayushch/laya` and `ra3xdh/qucs_s`.
-- Microsoft Codess Mentee 2025 and HPAIR 2026 Delegate achievements.
-- Technologies explicitly listed in the resume's competency and work sections.
+| Capability | Notes |
+|---|---|
+| PDF resume ingestion | Deterministic, conventional heading/bullet format |
+| Immutable profile versions | Semantic no-op detection, full diff support |
+| Evidence edges | Skills linked to work statements and source fragments |
+| Independently versioned preferences | Explicit unknown values |
+| Greenhouse connector | Public board API; fixture-tested |
+| Lever connector | Public postings API, global and EU; fixture-tested |
+| Ashby connector | Public job board API; fixture-tested |
+| Source registry and run history | Checkpoints, retries, rate limiting, failure isolation |
+| Conservative deduplication | Potential-duplicate state for uncertain matches |
+| Job lifecycle events | Separate from future application lifecycle |
+| Deterministic requirement decomposition | Source-referenced, content-hashed |
+| Multidimensional evaluation | Qualification, eligibility, growth, preference, confidence |
+| Evidence-backed recommendations | Deterministic critic, manual-review flags |
+| 30-case benchmark | Consistency regression; not a ground-truth accuracy claim |
+| Public GitHub evidence | Opt-in, bounded, public-only |
+| Claim reconciliation | Candidate correction notes alongside extraction |
+| Resume tailoring plan | Evidence-linked entity selection; never invents content |
+| LaTeX marker-based rendering | Template-owner must supply `%%BROKEJ:section%%` markers |
+| PDF compilation | Requires local LaTeX; not tested in CI |
+| SQLite database with Alembic migrations | Migrations 0001–0005; PostgreSQL-portable schema |
+| SQLite online backup | Integrity and foreign-key verification |
+| FastAPI local adapter | Local-only; no authentication |
+| APScheduler recurring worker | Daily discovery interval |
 
-The PDF also contains repository and pull-request hyperlinks. They are retained as resume-provided evidence links; the ingestion step does not imply that their contents or merge status have been independently checked.
+## Planned capabilities (not yet implemented)
 
-Resume claims such as coverage, performance, accuracy, selection rank, pull-request status, and impact remain verbatim source claims with traceability. They are not promoted to independently verified facts.
+| Capability | Phase |
+|---|---|
+| Package and CLI renamed to `cairn` | P1 |
+| Local Textual TUI | P6 |
+| Application packets and answer vault | P7 |
+| Optional embeddings (retrieval aid) | P4 |
+| Privacy-gated LLM router | P4 |
+| Durable daemon and notifications | P8 |
+| Additional permitted sources | P9 |
 
-Contact details are private profile data. Documentation and test assertions should avoid repeating their literal values. Logs must never contain source text, contact fields, API tokens, or full raw job payloads.
+## Non-goals (explicitly excluded)
 
-## Career preferences represented initially
+| Exclusion | Reason |
+|---|---|
+| Automated application submission | High-stakes, requires per-submission explicit confirmation; deferred |
+| CAPTCHA or authentication bypass | Prohibited in all phases |
+| LinkedIn DOM capture or scraping | Prohibited; no permitted discovery API available |
+| Anti-bot circumvention | Prohibited in all phases |
+| Hosted multi-user deployment | P10, requires separate security-gated project |
+| Government IDs, passwords, OTPs in answer vault | Prohibited |
+| Pooled shared inference provider keys | Prohibited |
+| Permanent free-tier inference guarantees | Provider policies change; no guarantees made |
 
-Confirmed from the implementation brief:
+## Package and CLI names (P0 transitional state)
 
-- Target role families: ML Infrastructure Engineering, Inference Engineering, DevOps / Platform Engineering, Backend / Software Engineering, AI Systems Engineering, Embedded ML / Edge AI, and ML Research Internships.
-- Interest areas: ML infrastructure/tooling, model serving/inference, AI and agent infrastructure, backend/distributed systems, developer tooling, platform engineering, ML systems, and edge AI.
-- Blockchain and Web3 should not be prioritized.
-- Compiler and low-level systems roles should not be prioritized merely because supporting experience exists; that experience remains usable as transferable evidence.
-- Primarily competitive-programming or algorithm-interview-focused roles should be excluded. A routine mention of algorithms or problem solving is not sufficient for exclusion.
+The product is Cairn. The package, CLI, and environment prefix have not been renamed yet:
 
-Explicitly unknown until the candidate supplies them:
+- Existing package: `brokej_search`
+- Existing CLI: `brokej`
+- Existing environment prefix: `BROKEJ_`
 
-- Which of internship, full-time, and research opportunities are currently acceptable and their relative priority.
-- Remote, hybrid, and onsite constraints.
-- Geographic restrictions and relocation willingness.
-- Minimum compensation and currency/period.
-- Work authorization, sponsorship, and other eligibility.
-- Maximum acceptable experience requirements.
-- Deadline preferences and availability/start date.
-- Academic metrics not present in the resume.
+Do not use `pip install cairn` or `cairn` commands until P1 is complete and verified.
 
-Unknown values are stored as unknown, surfaced by validation, and never guessed by discovery connectors.
+## Historical context
 
-## User-visible behavior
-
-### Profile ingestion
-
-1. The caller submits a candidate ID and a PDF path.
-2. The service validates the file, stores a content-addressed source copy, extracts text and links, and records extraction diagnostics.
-3. The parser emits proposed facts with source fragments and verification status.
-4. The merge service applies deterministic trust and identity rules.
-5. If the semantic profile is unchanged, the service returns the existing current version and records the no-op ingestion run.
-6. If it changed, the service writes one immutable new profile version and a change set in one transaction.
-7. Validation returns a report even when the profile is incomplete.
-
-### Discovery
-
-1. The caller selects configured sources or all enabled sources.
-2. The service obtains a source lease so two runs cannot overlap for that source.
-3. Each connector fetches public listings under its own timeout, rate, retry, and pagination rules.
-4. Listings are normalized without guessing missing fields, then upserted with their raw source snapshots.
-5. Exact and high-confidence duplicates may join one canonical job; lower-confidence candidates become `potential_duplicate` and remain separate.
-6. A connector failure is recorded and scheduled for retry without rolling back successful connectors.
-7. Source checkpoints advance only after the corresponding page or response is committed.
-
-## Non-goals
-
-This phase will not implement:
-
-- Embeddings, a vector database, or an LLM dependency.
-- Resume tailoring, LaTeX generation, or application question answering.
-- Application submission, application tracking, or application-status fields on job listings.
-- Telegram or other notifications and digests.
-- A TUI, GUI, dashboard, or frontend-specific business rules.
-- CAPTCHA solving, authenticated-site scraping, anti-bot bypasses, or collection forbidden by source terms.
-- LinkedIn, Indeed, Wellfound, X/Twitter, or YC scraping in the initial implementation.
-- Microservices, message brokers, distributed queues, or multi-candidate tenancy controls beyond clean candidate IDs.
-
-## Acceptance criteria
-
-Milestone 1 is accepted when the supplied PDF produces the expected entity categories, every claimed skill has either an evidence edge or a validation issue, the same PDF is a semantic no-op on re-import, confirmed facts survive lower-trust imports, versions can be compared, and all profile tests pass.
-
-Milestone 2 is accepted when the three initial ATS connectors parse realistic saved fixtures, repeated runs update provenance without duplicating jobs, a failed connector does not block the others, retry and restart behavior is deterministic, lifecycle transitions require positive evidence or repeated checks, and all discovery and migration tests pass.
-
-Milestone 3 is implemented when requirement decomposition preserves ambiguity, evidence does not turn mentions into demonstrated skills, eligibility gates independently, growth does not raise current proficiency, recommendations are reproducible and explainable, GitHub is opt-in/public/bounded, and the curated benchmark passes. Benchmark passage does not establish universal accuracy.
-
-## Decisions that remain intentionally open
-
-- Candidate confirmation is needed for the unknown preferences listed above.
-- Deployment provider, backup destination, retention period, and encryption-at-rest mechanism depend on the eventual host.
-- An externally reachable HTTP API needs an authentication decision. Until then, the implementation will expose services and CLI commands, and any development API will bind to loopback only.
-- Companies/boards to poll must be configured; the system will not crawl the web to discover arbitrary ATS board identifiers in this phase.
-- Repository verification can be added as a separate, explicit source importer later. Resume hyperlinks alone are not authorization to crawl or infer additional facts.
+BrokeJ-Search was the original project name. Milestones 1–5 were implemented under that name. The engineering re-engineering blueprint (Cairn Reengineering Blueprint) supersedes architectural assumptions in the original v1.0 Technical Design Document where they conflict.
