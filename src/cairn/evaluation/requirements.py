@@ -3,8 +3,8 @@ from __future__ import annotations
 import hashlib
 import re
 
-from cairn.career_profile.normalization import SKILL_ALIASES, normalize_skill
 from cairn.evaluation.schemas import JobRequirementData, RequirementSource
+from cairn.profile.normalization import SKILL_ALIASES, normalize_skill
 
 EXTRACTOR_VERSION = "deterministic-v1"
 

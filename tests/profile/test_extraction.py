@@ -2,9 +2,9 @@ from pathlib import Path
 
 import pytest
 
-from cairn.career_profile.extraction import PdfDocumentExtractor
-from cairn.career_profile.parser import DeterministicResumeParser
 from cairn.core.exceptions import InvalidDocumentError
+from cairn.profile.extraction import PdfDocumentExtractor
+from cairn.profile.parser import DeterministicResumeParser
 
 
 def test_pdf_extraction_and_sections(resume_path: Path) -> None:

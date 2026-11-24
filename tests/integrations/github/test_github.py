@@ -21,9 +21,9 @@ from cairn.database.models import (
     SourceDocument,
     SourceFragment,
 )
-from cairn.github.analysis import analyze_repository, reconcile_claim
-from cairn.github.client import GitHubClient
-from cairn.github.service import GitHubService, decode_content
+from cairn.integrations.github.analysis import analyze_repository, reconcile_claim
+from cairn.integrations.github.client import GitHubClient
+from cairn.integrations.github.service import GitHubService, decode_content
 
 
 def test_profile_lookup_and_repository_pagination() -> None:

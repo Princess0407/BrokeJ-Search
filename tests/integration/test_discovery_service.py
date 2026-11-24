@@ -3,6 +3,7 @@ import asyncio
 import httpx
 from sqlalchemy import func, select
 
+from cairn.connectors.base import JobConnector
 from cairn.core.exceptions import ConnectorError
 from cairn.database.models import (
     Job,
@@ -13,7 +14,6 @@ from cairn.database.models import (
     SourceCheckpoint,
     utcnow,
 )
-from cairn.discovery.connectors.base import JobConnector
 from cairn.discovery.schemas import ConnectorPage, JobObservation, SourceCreate
 
 

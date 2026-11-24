@@ -3,12 +3,12 @@ from dataclasses import dataclass
 from sqlalchemy import Engine
 from sqlalchemy.orm import Session, sessionmaker
 
-from cairn.career_profile.service import ProfileService
 from cairn.core.config import Settings, get_settings
 from cairn.database.base import make_engine, make_session_factory
 from cairn.discovery.service import DiscoveryService
 from cairn.evaluation.service import EvaluationService
-from cairn.github.service import GitHubService
+from cairn.integrations.github.service import GitHubService
+from cairn.profile.service import ProfileService
 from cairn.tailoring.service import TailoringService
 
 
