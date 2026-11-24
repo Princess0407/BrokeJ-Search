@@ -3,9 +3,9 @@ from __future__ import annotations
 from collections.abc import AsyncIterator
 from typing import Any
 
+from cairn.connectors.base import JobConnector
+from cairn.connectors.utils import opportunity_type, parse_datetime
 from cairn.core.exceptions import ConnectorSchemaError
-from cairn.discovery.connectors.base import JobConnector
-from cairn.discovery.connectors.utils import opportunity_type, parse_datetime
 from cairn.discovery.schemas import ConnectorPage, JobObservation
 
 

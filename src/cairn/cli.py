@@ -12,7 +12,7 @@ from alembic.config import Config
 
 from alembic import command
 from cairn.core.logging import configure_logging
-from cairn.discovery.scheduler import DiscoveryScheduler
+from cairn.daemon.scheduler import DiscoveryScheduler
 from cairn.discovery.schemas import SourceCreate
 from cairn.runtime import create_runtime
 

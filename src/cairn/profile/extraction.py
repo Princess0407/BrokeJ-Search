@@ -6,8 +6,8 @@ from typing import Protocol
 
 from pypdf import PdfReader
 
-from cairn.career_profile.schemas import ExtractedDocument, ExtractedLink
 from cairn.core.exceptions import InvalidDocumentError
+from cairn.profile.schemas import ExtractedDocument, ExtractedLink
 
 
 class DocumentExtractor(Protocol):

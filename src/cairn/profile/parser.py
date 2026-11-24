@@ -3,8 +3,8 @@ from __future__ import annotations
 import re
 from typing import Protocol
 
-from cairn.career_profile.normalization import normalize_key, normalize_skill
-from cairn.career_profile.schemas import (
+from cairn.profile.normalization import normalize_key, normalize_skill
+from cairn.profile.schemas import (
     ExtractedDocument,
     ParsedEntity,
     ParsedProfile,
