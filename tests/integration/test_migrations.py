@@ -5,12 +5,12 @@ from alembic.config import Config
 from sqlalchemy import create_engine, inspect
 
 from alembic import command
-from brokej_search.core.config import get_settings
+from cairn.core.config import get_settings
 
 
 def test_migration_upgrade_and_downgrade(tmp_path: Path) -> None:
     database = tmp_path / "migration.db"
-    os.environ["BROKEJ_DATABASE_URL"] = f"sqlite:///{database}"
+    os.environ["CAIRN_DATABASE_URL"] = f"sqlite:///{database}"
     get_settings.cache_clear()
     config = Config("alembic.ini")
     command.upgrade(config, "head")
@@ -40,5 +40,5 @@ def test_migration_upgrade_and_downgrade(tmp_path: Path) -> None:
     downgraded_engine = create_engine(f"sqlite:///{database}")
     assert inspect(downgraded_engine).get_table_names() == ["alembic_version"]
     downgraded_engine.dispose()
-    os.environ.pop("BROKEJ_DATABASE_URL", None)
+    os.environ.pop("CAIRN_DATABASE_URL", None)
     get_settings.cache_clear()

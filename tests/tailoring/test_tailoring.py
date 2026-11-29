@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from brokej_search.runtime import Runtime
+from cairn.runtime import Runtime
 
 from .helpers import seed_candidate, seed_job
 
@@ -43,7 +43,7 @@ def test_candidate_facts_unchanged(runtime: Runtime, resume_path: Path) -> None:
     # Capture entity count before
     from sqlalchemy import func, select
 
-    from brokej_search.database.models import ProfileEntity, ProfileSkill
+    from cairn.database.models import ProfileEntity, ProfileSkill
 
     with runtime.factory() as session:
         entities_before = session.scalar(

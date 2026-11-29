@@ -7,7 +7,7 @@ from pathlib import Path
 
 from sqlalchemy import func, select
 
-from brokej_search.database.models import (
+from cairn.database.models import (
     Candidate,
     Education,
     EntityStatement,

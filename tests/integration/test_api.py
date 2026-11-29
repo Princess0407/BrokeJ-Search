@@ -8,8 +8,8 @@ import httpx
 import pytest
 from sqlalchemy import select
 
-from brokej_search.api import create_app
-from brokej_search.database.models import Candidate, GitHubProfile, Job
+from cairn.api import create_app
+from cairn.database.models import Candidate, GitHubProfile, Job
 
 
 def test_http_routes_ingest_and_serialize_profile(runtime: Any, resume_path: Path) -> None:

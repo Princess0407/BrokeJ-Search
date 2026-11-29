@@ -1,5 +1,5 @@
-from brokej_search.evaluation.requirements import RequirementDecomposer
-from brokej_search.evaluation.schemas import RequirementSource
+from cairn.evaluation.requirements import RequirementDecomposer
+from cairn.evaluation.schemas import RequirementSource
 
 
 def test_decomposes_mandatory_preferred_and_hard_eligibility() -> None:
