@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import re
 from typing import Protocol
+from urllib.parse import urlsplit
 
 from cairn.profile.normalization import normalize_key, normalize_skill
 from cairn.profile.schemas import (
@@ -11,15 +12,49 @@ from cairn.profile.schemas import (
     ParsedSkill,
 )
 
-HEADINGS = [
-    "PROFESSIONAL SUMMARY",
-    "CORE COMPETENCIES",
-    "PROFESSIONAL EXPERIENCE",
-    "PROJECTS",
-    "OPEN SOURCE CONTRIBUTIONS",
-    "ACHIEVEMENTS",
-    "EDUCATION",
-]
+# Maps lower-cased heading aliases to canonical section names.
+SECTION_ALIASES: dict[str, str] = {
+    "professional summary": "summary",
+    "summary": "summary",
+    "objective": "summary",
+    "profile": "summary",
+    "core competencies": "skills",
+    "competencies": "skills",
+    "skills": "skills",
+    "technical skills": "skills",
+    "key skills": "skills",
+    "professional experience": "experience",
+    "experience": "experience",
+    "work experience": "experience",
+    "employment history": "experience",
+    "projects": "projects",
+    "open source contributions": "open_source",
+    "open source": "open_source",
+    "contributions": "open_source",
+    "achievements": "achievements",
+    "awards": "achievements",
+    "honors": "achievements",
+    "honours": "achievements",
+    "education": "education",
+    "academic background": "education",
+}
+
+_DATE_RANGE_RE = re.compile(r"([A-Z][a-z]{2}\s+\d{4})\s*[-–]\s*([A-Z][a-z]{2}\s+\d{4}|Present)")
+_REPO_HEADER_RE = re.compile(r"^[\w.-]+/[\w.-]+")
+_MONTH_MAP: dict[str, str] = {
+    "jan": "01",
+    "feb": "02",
+    "mar": "03",
+    "apr": "04",
+    "may": "05",
+    "jun": "06",
+    "jul": "07",
+    "aug": "08",
+    "sep": "09",
+    "oct": "10",
+    "nov": "11",
+    "dec": "12",
+}
 
 
 class ResumeParser(Protocol):
@@ -30,41 +65,37 @@ class ResumeParser(Protocol):
 
 
 def _clean_text(text: str) -> str:
-    replacements = {
+    # Generic OCR artefacts: common letter-space splits from PDF extraction
+    ocr_fixes = {
         "SUMMAR Y": "SUMMARY",
         "EDUCA TION": "EDUCATION",
         "F rameworks": "Frameworks",
         "T ools": "Tools",
-        "T racker": "Tracker",
-        "T auri": "Tauri",
         "T echnology": "Technology",
-        "HP AIR": "HPAIR",
-        "DRA W": "DRAW",
     }
-    for old, new in replacements.items():
+    for old, new in ocr_fixes.items():
         text = text.replace(old, new)
-    return text.replace("\u00a0", " ").replace("\r", "")
+    return text.replace(" ", " ").replace("\r", "")
 
 
-def _sections(text: str) -> tuple[dict[str, str], list[str]]:
-    positions: list[tuple[int, str]] = []
-    for heading in HEADINGS:
-        match = re.search(rf"(?m)^\s*{re.escape(heading)}\s*$", text)
-        if match:
-            positions.append((match.start(), heading))
-    positions.sort()
-    output: dict[str, str] = {}
-    for index, (start, heading) in enumerate(positions):
-        body_start = text.find("\n", start) + 1
-        end = positions[index + 1][0] if index + 1 < len(positions) else len(text)
-        output[heading] = text[body_start:end].strip()
-    missing = [heading for heading in HEADINGS if heading not in output]
-    return output, missing
-
-
-def _bullets(text: str) -> list[str]:
-    chunks = re.split(r"\n?\s*•\s*", text)
-    return [re.sub(r"\s*\n\s*", " ", chunk).strip() for chunk in chunks[1:] if chunk.strip()]
+def _detect_sections(text: str) -> dict[str, str]:
+    """Find section headings by alias and return canonical-name → body text."""
+    # Collect every heading occurrence to use all positions as section boundaries.
+    all_positions: list[tuple[int, str]] = []
+    for alias, canonical in SECTION_ALIASES.items():
+        m = re.search(rf"(?im)^\s*{re.escape(alias)}\s*$", text)
+        if m:
+            all_positions.append((m.start(), canonical))
+    all_positions.sort()
+    seen: set[str] = set()
+    result: dict[str, str] = {}
+    for i, (pos, canonical) in enumerate(all_positions):
+        body_start = text.find("\n", pos) + 1
+        body_end = all_positions[i + 1][0] if i + 1 < len(all_positions) else len(text)
+        if canonical not in seen:
+            seen.add(canonical)
+            result[canonical] = text[body_start:body_end].strip()
+    return result
 
 
 def _matching_link(links: list[str], *needles: str) -> str | None:
@@ -75,30 +106,284 @@ def _matching_link(links: list[str], *needles: str) -> str | None:
     return None
 
 
+def _github_profile(links: list[str]) -> str | None:
+    """Return first github.com link that looks like a user profile (single path component)."""
+    for link in links:
+        parts = urlsplit(link)
+        if "github.com" in parts.netloc:
+            components = [p for p in parts.path.strip("/").split("/") if p]
+            if len(components) == 1:
+                return link
+    return None
+
+
+def _parse_month_year(text: str) -> str | None:
+    m = re.match(r"([A-Z][a-z]{2})\s+(\d{4})", text.strip())
+    if not m:
+        return None
+    month = _MONTH_MAP.get(m.group(1).lower())
+    return f"{m.group(2)}-{month}-01" if month else None
+
+
+def _group_blocks(text: str, is_header_fn: object) -> list[tuple[str, list[str], list[str]]]:
+    """
+    Group section lines into (header, extra_lines, bullets) blocks.
+    A new block starts when is_header_fn(line) returns true.
+    """
+    blocks: list[tuple[str, list[str], list[str]]] = []
+    header = ""
+    extras: list[str] = []
+    bullets: list[str] = []
+    for raw in text.splitlines():
+        line = raw.strip()
+        if not line:
+            continue
+        if line.startswith("•"):
+            bullet = re.sub(r"\s+", " ", line[1:]).strip()
+            if bullet:
+                bullets.append(bullet)
+        elif is_header_fn(line):  # type: ignore[operator]
+            if header:
+                blocks.append((header, extras, bullets))
+            header = line
+            extras = []
+            bullets = []
+        else:
+            extras.append(line)
+    if header:
+        blocks.append((header, extras, bullets))
+    return blocks
+
+
+def _parse_experience_section(section: str, links: list[str]) -> list[ParsedEntity]:
+    entities: list[ParsedEntity] = []
+    blocks = _group_blocks(section, lambda line: "|" in line)
+    for header, extras, all_bullets in blocks:
+        parts = [p.strip() for p in header.split("|")]
+        if len(parts) < 2:
+            continue
+        org, role = parts[0], parts[1]
+        location = parts[2] if len(parts) > 2 else None
+
+        start_date = end_date = None
+        for extra in extras:
+            dm = _DATE_RANGE_RE.search(extra)
+            if dm:
+                start_date = _parse_month_year(dm.group(1))
+                end_date = None if dm.group(2) == "Present" else _parse_month_year(dm.group(2))
+                break
+
+        tech_line = next((b for b in all_bullets if b.casefold().startswith("stack:")), "")
+        technologies = (
+            [v.strip() for v in tech_line.split(":", 1)[-1].split(",") if v.strip()]
+            if tech_line
+            else []
+        )
+        statements = [b for b in all_bullets if b != tech_line]
+
+        work_arrangement: str | None = None
+        if location:
+            loc_lower = location.lower()
+            if "remote" in loc_lower:
+                work_arrangement = "remote"
+            elif "hybrid" in loc_lower:
+                work_arrangement = "hybrid"
+            elif "on-site" in loc_lower or "onsite" in loc_lower:
+                work_arrangement = "on_site"
+
+        employment_type: str | None = None
+        if any(kw in role.lower() for kw in ("intern", "co-op", "coop")):
+            employment_type = "internship"
+
+        year = start_date[:4] if start_date else "unknown"
+        identity_key = f"{normalize_key(org)}-{normalize_key(role)}-{year}"
+
+        entities.append(
+            ParsedEntity(
+                entity_type="experience",
+                identity_key=identity_key,
+                title=role,
+                section="experience",
+                data={
+                    "organization": org,
+                    "role": role,
+                    "location": location,
+                    "work_arrangement": work_arrangement,
+                    "start_date": start_date,
+                    "end_date": end_date,
+                    "employment_type": employment_type,
+                },
+                statements=statements,
+                technologies=technologies,
+                source_url=None,
+            )
+        )
+    return entities
+
+
+def _parse_projects_section(section: str, links: list[str]) -> list[ParsedEntity]:
+    entities: list[ParsedEntity] = []
+    blocks = _group_blocks(section, lambda line: "|" in line)
+    for header, _extras, bullets in blocks:
+        parts = [p.strip() for p in header.split("|", 1)]
+        name = parts[0].rstrip(":").strip()
+        if not name:
+            continue
+        tech_str = parts[1] if len(parts) > 1 else ""
+        technologies = [v.strip() for v in tech_str.split(",") if v.strip()]
+        short_desc = bullets[0] if bullets else None
+
+        name_key = normalize_key(name)
+        repo_url = _matching_link(links, f"/{name_key}") or _matching_link(
+            links, f"/{name.lower()}"
+        )
+        repo_path = urlsplit(repo_url).path.strip("/") if repo_url else None
+        identity_key = f"project-{normalize_key(repo_path or name)}"
+
+        entities.append(
+            ParsedEntity(
+                entity_type="project",
+                identity_key=identity_key,
+                title=name,
+                section="projects",
+                data={
+                    "name": name,
+                    "short_description": short_desc,
+                    "repository_url": repo_url,
+                },
+                statements=bullets,
+                technologies=technologies,
+                source_url=repo_url,
+            )
+        )
+    return entities
+
+
+def _parse_open_source_section(section: str, links: list[str]) -> list[ParsedEntity]:
+    entities: list[ParsedEntity] = []
+    blocks = _group_blocks(section, lambda line: bool(_REPO_HEADER_RE.match(line)))
+    for header, _extras, bullets in blocks:
+        repo = header.split("|")[0].strip()
+        if not repo:
+            continue
+        for statement in bullets:
+            ref_m = re.search(r"PR\s*#(\d+)", statement)
+            ref = f"PR #{ref_m.group(1)}" if ref_m else None
+            status = "merged" if "merged" in statement.lower() else "unknown"
+            url = _matching_link(links, repo.lower(), ref_m.group(1)) if ref_m else None
+            identity_key = f"contrib-{normalize_key(repo)}-{normalize_key(ref or statement[:30])}"
+            entities.append(
+                ParsedEntity(
+                    entity_type="contribution",
+                    identity_key=identity_key,
+                    title=f"{repo} {ref or 'contribution'}",
+                    section="open_source",
+                    data={
+                        "repository": repo,
+                        "reference": ref,
+                        "contribution_type": "pull_request",
+                        "status": status,
+                        "evidence_url": url,
+                    },
+                    statements=[statement],
+                    technologies=[],
+                    source_url=url,
+                )
+            )
+    return entities
+
+
+def _parse_achievements_section(section: str) -> list[ParsedEntity]:
+    entities: list[ParsedEntity] = []
+    full_text = re.sub(r"\s*\n\s*", " ", section).strip()
+    for line in section.splitlines():
+        line = line.strip()
+        if not line or line.startswith("•"):
+            continue
+        name_part = line.split(" - ", 1)[0].strip()
+        year_m = re.search(r"\b(\d{4})\b", name_part)
+        year = int(year_m.group(1)) if year_m else None
+        entities.append(
+            ParsedEntity(
+                entity_type="achievement",
+                identity_key=f"achievement-{normalize_key(name_part)}",
+                title=name_part,
+                section="achievements",
+                data={"name": name_part, "achieved_year": year, "description": full_text},
+            )
+        )
+    return entities
+
+
+def _parse_education_section(section: str) -> list[ParsedEntity]:
+    lines = [ln.strip() for ln in section.splitlines() if ln.strip()]
+    if not lines:
+        return []
+    inst_parts = [p.strip() for p in lines[0].split("|")]
+    institution = inst_parts[0]
+    degree = inst_parts[1] if len(inst_parts) > 1 else None
+    discipline = inst_parts[2] if len(inst_parts) > 2 else None
+
+    location = start_date = end_date = None
+    expected = False
+    for line in lines[1:]:
+        if "|" in line:
+            loc_parts = [p.strip() for p in line.split("|")]
+            location = loc_parts[0]
+            for part in loc_parts[1:]:
+                dm = _DATE_RANGE_RE.search(part)
+                if dm:
+                    start_date = _parse_month_year(dm.group(1))
+                    end_date = None if dm.group(2) == "Present" else _parse_month_year(dm.group(2))
+                    expected = "Expected" in part
+                    break
+        else:
+            dm = _DATE_RANGE_RE.search(line)
+            if dm:
+                start_date = _parse_month_year(dm.group(1))
+                end_date = None if dm.group(2) == "Present" else _parse_month_year(dm.group(2))
+                expected = "Expected" in line
+
+    year_key = start_date[:4] if start_date else "unknown"
+    return [
+        ParsedEntity(
+            entity_type="education",
+            identity_key=f"{normalize_key(institution)}-{year_key}",
+            title=degree or institution,
+            section="education",
+            data={
+                "institution": institution,
+                "degree": degree,
+                "discipline": discipline,
+                "location": location,
+                "start_date": start_date,
+                "end_date": end_date,
+                "expected_graduation": expected,
+            },
+        )
+    ]
+
+
 class DeterministicResumeParser:
     name = "deterministic_resume"
-    version = "1"
+    version = "2"
 
     def parse(self, document: ExtractedDocument) -> ParsedProfile:
         text = _clean_text(document.text)
-        sections, missing = _sections(text)
+        sections = _detect_sections(text)
         links = [link.url for link in document.links]
         lines = [line.strip() for line in text.splitlines() if line.strip()]
+
         profile = ParsedProfile(sections=sections)
-        profile.issues.extend(
-            {"code": "missing_section", "severity": "warning", "section": heading}
-            for heading in missing
-        )
         profile.name = lines[0] if lines and not lines[0].isupper() else None
         profile.email = next(iter(re.findall(r"[\w.+-]+@[\w.-]+\.[A-Za-z]{2,}", text)), None)
         profile.phone = next(iter(re.findall(r"\+?\d[\d ]{8,}\d", text)), None)
         profile.linkedin_url = _matching_link(links, "linkedin.com")
-        profile.github_url = _matching_link(links, "github.com", "Princess0407")
-        profile.summary = re.sub(r"\s*\n\s*", " ", sections.get("PROFESSIONAL SUMMARY", "")) or None
+        profile.github_url = _github_profile(links)
+        profile.summary = re.sub(r"\s*\n\s*", " ", sections.get("summary", "")) or None
 
-        competency = sections.get("CORE COMPETENCIES", "")
         skills: dict[str, ParsedSkill] = {}
-        for line in competency.splitlines():
+        for line in sections.get("skills", "").splitlines():
             if ":" not in line:
                 continue
             label, values = line.split(":", 1)
@@ -111,171 +396,23 @@ class DeterministicResumeParser:
                         original=value.strip(),
                     )
 
-        experience = sections.get("PROFESSIONAL EXPERIENCE", "")
-        if experience:
-            statements = _bullets(experience)
-            technology_line = next((s for s in statements if s.casefold().startswith("stack:")), "")
-            technologies = [
-                v.strip() for v in technology_line.split(":", 1)[-1].split(",") if v.strip()
-            ]
-            entity = ParsedEntity(
-                entity_type="experience",
-                identity_key="iit-bombay-fossee-summer-intern-2026-05",
-                title="FOSSEE Summer Intern",
-                section="PROFESSIONAL EXPERIENCE",
-                data={
-                    "organization": "IIT Bombay - Free and Open Source Software for Education",
-                    "role": "FOSSEE Summer Intern",
-                    "location": "Remote",
-                    "work_arrangement": "remote",
-                    "start_date": "2026-05-01",
-                    "end_date": "2026-07-31",
-                    "employment_type": "internship",
-                },
-                statements=statements,
-                technologies=technologies,
-                source_url=_matching_link(links, "ICELang"),
-            )
-            profile.entities.append(entity)
+        entities: list[ParsedEntity] = []
+        entities.extend(_parse_experience_section(sections.get("experience", ""), links))
+        entities.extend(_parse_projects_section(sections.get("projects", ""), links))
+        entities.extend(_parse_open_source_section(sections.get("open_source", ""), links))
+        entities.extend(_parse_achievements_section(sections.get("achievements", "")))
+        entities.extend(_parse_education_section(sections.get("education", "")))
+        profile.entities = entities
 
-        projects = sections.get("PROJECTS", "")
-        project_specs = [
-            (
-                "provtrack",
-                "GXU-1:",
-                "provtrack",
-                "Zero-Instrumentation ML Pipeline Provenance Tracker",
-            ),
-            ("GXU-1", None, "GXU-1", "Custom GPU Co-Processor"),
-        ]
-        for marker, next_marker, name, description in project_specs:
-            start = projects.find(marker)
-            if start < 0:
-                continue
-            end = projects.find(next_marker, start + 1) if next_marker else len(projects)
-            block = projects[start : end if end >= 0 else len(projects)]
-            statements = _bullets(block)
-            header_lines = [line for line in block.splitlines() if line.strip()]
-            tech_line = header_lines[1] if len(header_lines) > 1 else ""
-            technologies = [v.strip() for v in tech_line.split(",") if v.strip()]
-            repo = _matching_link(links, f"/{name}")
-            profile.entities.append(
-                ParsedEntity(
-                    entity_type="project",
-                    identity_key=f"project-{normalize_key(name)}-{repo or '2026'}",
-                    title=name,
-                    section="PROJECTS",
-                    data={
-                        "name": name,
-                        "short_description": description,
-                        "repository_url": repo,
-                    },
-                    statements=statements,
-                    technologies=technologies,
-                    source_url=repo,
-                )
-            )
-
-        contributions = sections.get("OPEN SOURCE CONTRIBUTIONS", "")
-        laya_start = contributions.find("aayushch/laya")
-        qucs_start = contributions.find("ra3xdh/qucs-s")
-        if laya_start >= 0:
-            block = contributions[
-                laya_start : qucs_start if qucs_start >= 0 else len(contributions)
-            ]
-            for statement in _bullets(block):
-                ref_match = re.search(r"PR\s*#(\d+)", statement)
-                ref = f"PR #{ref_match.group(1)}" if ref_match else None
-                url = (
-                    _matching_link(links, "aayushch/laya/pull", ref_match.group(1))
-                    if ref_match
-                    else None
-                )
-                profile.entities.append(
-                    ParsedEntity(
-                        entity_type="contribution",
-                        identity_key=f"aayushch-laya-{normalize_key(ref or statement[:30])}",
-                        title=f"aayushch/laya {ref or 'contribution'}",
-                        section="OPEN SOURCE CONTRIBUTIONS",
-                        data={
-                            "repository": "aayushch/laya",
-                            "reference": ref,
-                            "contribution_type": "pull_request",
-                            "status": "merged",
-                            "evidence_url": url,
-                        },
-                        statements=[statement],
-                        technologies=["Python", "Security engineering", "REST APIs"],
-                        source_url=url,
-                    )
-                )
-        if qucs_start >= 0:
-            block = contributions[qucs_start:]
-            ref_match = re.search(r"PR\s*#(\d+)", block)
-            ref = f"PR #{ref_match.group(1)}" if ref_match else None
-            profile.entities.append(
-                ParsedEntity(
-                    entity_type="contribution",
-                    identity_key=f"ra3xdh-qucs-s-{normalize_key(ref or 'contribution')}",
-                    title=f"ra3xdh/qucs-s {ref or 'contribution'}",
-                    section="OPEN SOURCE CONTRIBUTIONS",
-                    data={
-                        "repository": "ra3xdh/qucs-s",
-                        "reference": ref,
-                        "contribution_type": "pull_request",
-                        "status": "unknown",
-                        "evidence_url": _matching_link(links, "qucs_s/pull/1728"),
-                    },
-                    statements=[re.sub(r"\s*\n\s*", " ", block).strip()],
-                    technologies=["C++"],
-                    source_url=_matching_link(links, "qucs_s/pull/1728"),
-                )
-            )
-
-        achievements = re.sub(r"\s*\n\s*", " ", sections.get("ACHIEVEMENTS", ""))
-        for name, year in (("Microsoft Codess Mentee", 2025), ("HPAIR Delegate", 2026)):
-            marker = (
-                "Microsoft Codess Mentee" if name.startswith("Microsoft") else "HPAIR 2026 Delegate"
-            )
-            if marker in achievements:
-                profile.entities.append(
-                    ParsedEntity(
-                        entity_type="achievement",
-                        identity_key=f"achievement-{normalize_key(name)}-{year}",
-                        title=name,
-                        section="ACHIEVEMENTS",
-                        data={"name": name, "achieved_year": year, "description": achievements},
-                    )
-                )
-
-        education = re.sub(r"\s*\n\s*", " ", sections.get("EDUCATION", ""))
-        if "Acharya Institute of Technology" in education:
-            profile.entities.append(
-                ParsedEntity(
-                    entity_type="education",
-                    identity_key="acharya-institute-of-technology-be-ece-2023",
-                    title="Bachelor of Engineering in Electronics and Communications Engineering",
-                    section="EDUCATION",
-                    data={
-                        "institution": "Acharya Institute of Technology",
-                        "degree": "Bachelor of Engineering",
-                        "discipline": "Electronics and Communications Engineering",
-                        "location": "Bangalore, IN",
-                        "start_date": "2023-08-01",
-                        "end_date": "2027-05-31",
-                        "expected_graduation": True,
-                    },
-                )
-            )
-
-        for entity in profile.entities:
+        for entity in entities:
             for technology in entity.technologies:
                 canonical, category = normalize_skill(technology)
                 skills.setdefault(
                     canonical.casefold(),
                     ParsedSkill(canonical_name=canonical, category=category, original=technology),
                 )
-        profile.skills = sorted(skills.values(), key=lambda item: item.canonical_name.casefold())
+        profile.skills = sorted(skills.values(), key=lambda s: s.canonical_name.casefold())
+
         if not profile.entities:
             profile.issues.append({"code": "no_entities", "severity": "error"})
         return profile

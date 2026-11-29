@@ -36,7 +36,24 @@ def runtime(tmp_path: Path) -> Iterator[Runtime]:
 
 @pytest.fixture
 def resume_path() -> Path:
-    return ROOT / "Resume-5.pdf"
+    path = ROOT / "tests" / "fixtures" / "synthetic_candidate.pdf"
+    if not path.exists():
+        pytest.fail(
+            f"Synthetic resume fixture missing: {path}\n"
+            "Run: python tests/fixtures/make_sample_resume.py"
+        )
+    return path
+
+
+@pytest.fixture
+def resume_path_b() -> Path:
+    path = ROOT / "tests" / "fixtures" / "resume_b.pdf"
+    if not path.exists():
+        pytest.fail(
+            f"Synthetic resume B fixture missing: {path}\n"
+            "Run: python tests/fixtures/make_sample_resume.py"
+        )
+    return path
 
 
 @pytest.fixture
