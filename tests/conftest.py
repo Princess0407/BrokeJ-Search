@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import importlib.util
 import os
 from collections.abc import Iterator
 from pathlib import Path
@@ -12,6 +13,13 @@ from cairn.core.config import Settings, get_settings
 from cairn.runtime import Runtime, create_runtime
 
 ROOT = Path(__file__).resolve().parents[1]
+
+_gen_spec = importlib.util.spec_from_file_location(
+    "make_sample_resume",
+    ROOT / "tests" / "fixtures" / "make_sample_resume.py",
+)
+_gen = importlib.util.module_from_spec(_gen_spec)  # type: ignore[arg-type]
+_gen_spec.loader.exec_module(_gen)  # type: ignore[union-attr]
 
 
 @pytest.fixture
@@ -34,25 +42,17 @@ def runtime(tmp_path: Path) -> Iterator[Runtime]:
     get_settings.cache_clear()
 
 
-@pytest.fixture
-def resume_path() -> Path:
-    path = ROOT / "tests" / "fixtures" / "synthetic_candidate.pdf"
-    if not path.exists():
-        pytest.fail(
-            f"Synthetic resume fixture missing: {path}\n"
-            "Run: python tests/fixtures/make_sample_resume.py"
-        )
+@pytest.fixture(scope="session")
+def resume_path(tmp_path_factory: pytest.TempPathFactory) -> Path:
+    path = tmp_path_factory.mktemp("resumes") / "synthetic_candidate.pdf"
+    _gen.generate_resume_a(path)
     return path
 
 
-@pytest.fixture
-def resume_path_b() -> Path:
-    path = ROOT / "tests" / "fixtures" / "resume_b.pdf"
-    if not path.exists():
-        pytest.fail(
-            f"Synthetic resume B fixture missing: {path}\n"
-            "Run: python tests/fixtures/make_sample_resume.py"
-        )
+@pytest.fixture(scope="session")
+def resume_path_b(tmp_path_factory: pytest.TempPathFactory) -> Path:
+    path = tmp_path_factory.mktemp("resumes_b") / "resume_b.pdf"
+    _gen.generate_resume_b(path)
     return path
 
 
