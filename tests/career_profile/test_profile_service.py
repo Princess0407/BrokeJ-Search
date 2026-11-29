@@ -2,7 +2,7 @@ from pathlib import Path
 
 from sqlalchemy import func, select
 
-from brokej_search.database.models import PreferenceVersion, ProfileVersion, SourceDocument
+from cairn.database.models import PreferenceVersion, ProfileVersion, SourceDocument
 
 
 def test_resume_ingestion_is_versioned_and_idempotent(runtime, resume_path: Path) -> None:

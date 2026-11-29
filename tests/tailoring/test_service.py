@@ -4,8 +4,8 @@ from pathlib import Path
 
 import pytest
 
-from brokej_search.core.exceptions import NotFoundError
-from brokej_search.runtime import Runtime
+from cairn.core.exceptions import NotFoundError
+from cairn.runtime import Runtime
 
 from .helpers import seed_candidate, seed_job
 

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from brokej_search.runtime import Runtime
+from cairn.runtime import Runtime
 
 from .helpers import seed_candidate, seed_job
 
@@ -19,7 +19,7 @@ def test_statements_used_verbatim(runtime: Runtime, resume_path: Path) -> None:
     # Pull raw statements from DB for all included entities
     from sqlalchemy import select
 
-    from brokej_search.database.models import EntityStatement
+    from cairn.database.models import EntityStatement
 
     with runtime.factory() as session:
         all_statement_texts = {s.text for s in session.scalars(select(EntityStatement))}
@@ -65,7 +65,7 @@ def test_skills_only_from_profile(runtime: Runtime, resume_path: Path) -> None:
 
     from sqlalchemy import select
 
-    from brokej_search.database.models import Candidate, ProfileSkill, SkillCatalog
+    from cairn.database.models import Candidate, ProfileSkill, SkillCatalog
 
     with runtime.factory() as session:
         candidate = session.get(Candidate, "candidate")
