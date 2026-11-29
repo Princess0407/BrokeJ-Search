@@ -26,7 +26,7 @@ secrets/
 *.sqlite3
 data/
 backups/
-storage/
+/storage/
 uploads/
 
 # Generated files

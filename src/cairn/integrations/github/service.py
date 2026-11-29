@@ -6,9 +6,9 @@ from datetime import UTC, timedelta
 from typing import Any
 
 from sqlalchemy import select
-from sqlalchemy.orm import Session, sessionmaker
 
 from cairn.core.exceptions import ConnectorError, NotFoundError
+from cairn.database import SessionFactory
 from cairn.database.models import (
     Candidate,
     ClaimReconciliation,
@@ -20,8 +20,8 @@ from cairn.database.models import (
     RepositoryAnalysis,
     utcnow,
 )
-from cairn.github.analysis import analyze_repository, reconcile_claim
-from cairn.github.client import GitHubClient
+from cairn.integrations.github.analysis import analyze_repository, reconcile_claim
+from cairn.integrations.github.client import GitHubClient
 
 _USERNAME = re.compile(r"^[A-Za-z0-9](?:[A-Za-z0-9-]{0,37}[A-Za-z0-9])?$")
 _SELECTED_NAMES = {
@@ -36,7 +36,7 @@ _SELECTED_NAMES = {
 
 
 class GitHubService:
-    def __init__(self, factory: sessionmaker[Session], client: GitHubClient | None = None) -> None:
+    def __init__(self, factory: SessionFactory, client: GitHubClient | None = None) -> None:
         self.factory = factory
         self.client = client
 

@@ -5,8 +5,8 @@ from pathlib import Path
 import httpx
 import pytest
 
+from cairn.connectors import AshbyConnector, GreenhouseConnector, LeverConnector
 from cairn.core.exceptions import ConnectorError, ConnectorSchemaError
-from cairn.discovery.connectors import AshbyConnector, GreenhouseConnector, LeverConnector
 
 
 def _client(payloads: list[object], statuses: list[int] | None = None) -> httpx.AsyncClient:
