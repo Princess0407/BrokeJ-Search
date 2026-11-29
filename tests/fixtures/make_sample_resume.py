@@ -234,15 +234,23 @@ def _build_pdf(text: str, annotations: list[tuple[float, float, float, float, st
     return buf.getvalue()
 
 
+def generate_resume_a(output_path: Path) -> None:
+    output_path.write_bytes(_build_pdf(RESUME_TEXT_A, ANNOTATIONS_A))
+
+
+def generate_resume_b(output_path: Path) -> None:
+    output_path.write_bytes(_build_pdf(RESUME_TEXT_B, ANNOTATIONS_B))
+
+
 def main() -> None:
     fixtures = Path(__file__).parent
 
     out_a = fixtures / "synthetic_candidate.pdf"
-    out_a.write_bytes(_build_pdf(RESUME_TEXT_A, ANNOTATIONS_A))
+    generate_resume_a(out_a)
     print(f"Written {out_a} ({out_a.stat().st_size} bytes)")
 
     out_b = fixtures / "resume_b.pdf"
-    out_b.write_bytes(_build_pdf(RESUME_TEXT_B, ANNOTATIONS_B))
+    generate_resume_b(out_b)
     print(f"Written {out_b} ({out_b.stat().st_size} bytes)")
 
 
