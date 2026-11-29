@@ -1,0 +1,273 @@
+%PDF-1.3
+%ту╧╙
+1 0 obj
+<<
+/Producer (pypdf)
+>>
+endobj
+2 0 obj
+<<
+/Type /Pages
+/Count 1
+/Kids [ 4 0 R ]
+>>
+endobj
+3 0 obj
+<<
+/Type /Catalog
+/Pages 2 0 R
+>>
+endobj
+4 0 obj
+<<
+/Type /Page
+/Resources <<
+/Font <<
+/F1 6 0 R
+>>
+>>
+/MediaBox [ 0.0 0.0 612 792 ]
+/Parent 2 0 R
+/Contents 7 0 R
+/Annots [ 8 0 R 9 0 R 10 0 R 11 0 R 12 0 R 13 0 R 14 0 R ]
+>>
+endobj
+5 0 obj
+<<
+/Type /Encoding
+/BaseEncoding /WinAnsiEncoding
+/Differences [ 149 /bullet ]
+>>
+endobj
+6 0 obj
+<<
+/Type /Font
+/Subtype /Type1
+/BaseFont /Helvetica
+/Encoding 5 0 R
+>>
+endobj
+7 0 obj
+<<
+/Length 2194
+>>
+stream
+BT
+/F1 9 Tf
+50 760 Td
+12 TL
+T*
+(Alex Johnson) Tj
+T*
+(alex@example.com | +1 555 100 2000) Tj
+T*
+() Tj
+T*
+(PROFESSIONAL SUMMARY) Tj
+T*
+(Software engineering student building ML tooling and embedded firmware.) Tj
+T*
+() Tj
+T*
+(CORE COMPETENCIES) Tj
+T*
+(Languages: Python, C++, JavaScript, TypeScript, SQL, C, HTML/CSS) Tj
+T*
+(Frameworks: FastAPI, Flask, React, Vite, REST APIs, WebSocket) Tj
+T*
+(Tools: Git, Linux, Docker, pandas, NumPy, scikit-learn) Tj
+T*
+(Platforms: PostgreSQL, Airflow, Redis) Tj
+T*
+() Tj
+T*
+(PROFESSIONAL EXPERIENCE) Tj
+T*
+(Nexaflow Systems | Backend Engineering Intern | Remote) Tj
+T*
+(May 2025 - Aug 2025) Tj
+T*
+(Х Stack: Python, FastAPI, PostgreSQL, Docker) Tj
+T*
+(Х Developed REST APIs for real-time telemetry ingestion.) Tj
+T*
+(Х Reduced p99 latency by 30% through query optimisation.) Tj
+T*
+(OpenCircuit Labs | Software Intern | On-site) Tj
+T*
+(Jun 2024 - Aug 2024) Tj
+T*
+(Х Stack: C++, Arduino, FreeRTOS, CMake) Tj
+T*
+(Х Wrote firmware drivers for SPI and I2C sensor buses.) Tj
+T*
+(Х Reduced idle power consumption by 20%.) Tj
+T*
+() Tj
+T*
+(PROJECTS) Tj
+T*
+(traceroute-vis | Python, FastAPI, React, Docker) Tj
+T*
+(Х Network path visualisation dashboard with live WebSocket updates.) Tj
+T*
+(Х Streams traceroute output to a React frontend in real time.) Tj
+T*
+(embedd-kit: | C, FreeRTOS, ESP32-S3, CMake) Tj
+T*
+(Х Lightweight embedded sensor firmware library for ESP32-S3.) Tj
+T*
+(Х Provides a HAL for I2C, SPI and UART peripherals.) Tj
+T*
+() Tj
+T*
+(OPEN SOURCE CONTRIBUTIONS) Tj
+T*
+(fictorg/datastream | Python data pipeline library) Tj
+T*
+(Х Added progress-bar support to batch CSV import, PR #17, merged.) Tj
+T*
+(Х Fixed memory leak in streaming reader, PR #12, merged.) Tj
+T*
+(sampleuser/vizlib | JavaScript charting library) Tj
+T*
+(Х Added polar projection support for 2D diagrams, PR #5.) Tj
+T*
+() Tj
+T*
+(ACHIEVEMENTS) Tj
+T*
+(FooBar Foundation Scholar 2025 - Selected from 400 applicants in a competitive process.) Tj
+T*
+(NovaStar Hackathon Winner 2024 - First place out of 120 participating teams.) Tj
+T*
+() Tj
+T*
+(EDUCATION) Tj
+T*
+(Springfield Technical University | BSc Computer Science) Tj
+T*
+(Springfield, XY | Sep 2022 - May 2026 \(Expected\)) Tj
+T*
+() Tj
+ET
+
+endstream
+endobj
+8 0 obj
+<<
+/Type /Annot
+/Subtype /Link
+/Rect [ 50 755 250 768 ]
+/A <<
+/Type /Action
+/S /URI
+/URI (https\072\057\057github\056com\057alex\055dev)
+>>
+/Border [ 0 0 0 ]
+>>
+endobj
+9 0 obj
+<<
+/Type /Annot
+/Subtype /Link
+/Rect [ 50 742 250 755 ]
+/A <<
+/Type /Action
+/S /URI
+/URI (https\072\057\057www\056linkedin\056com\057in\057alex\055johnson\055dev)
+>>
+/Border [ 0 0 0 ]
+>>
+endobj
+10 0 obj
+<<
+/Type /Annot
+/Subtype /Link
+/Rect [ 50 729 250 742 ]
+/A <<
+/Type /Action
+/S /URI
+/URI (https\072\057\057github\056com\057alex\055dev\057traceroute\055vis)
+>>
+/Border [ 0 0 0 ]
+>>
+endobj
+11 0 obj
+<<
+/Type /Annot
+/Subtype /Link
+/Rect [ 50 716 250 729 ]
+/A <<
+/Type /Action
+/S /URI
+/URI (https\072\057\057github\056com\057alex\055dev\057embedd\055kit)
+>>
+/Border [ 0 0 0 ]
+>>
+endobj
+12 0 obj
+<<
+/Type /Annot
+/Subtype /Link
+/Rect [ 50 703 250 716 ]
+/A <<
+/Type /Action
+/S /URI
+/URI (https\072\057\057github\056com\057fictorg\057datastream\057pull\05717)
+>>
+/Border [ 0 0 0 ]
+>>
+endobj
+13 0 obj
+<<
+/Type /Annot
+/Subtype /Link
+/Rect [ 50 690 250 703 ]
+/A <<
+/Type /Action
+/S /URI
+/URI (https\072\057\057github\056com\057fictorg\057datastream\057pull\05712)
+>>
+/Border [ 0 0 0 ]
+>>
+endobj
+14 0 obj
+<<
+/Type /Annot
+/Subtype /Link
+/Rect [ 50 677 250 690 ]
+/A <<
+/Type /Action
+/S /URI
+/URI (https\072\057\057github\056com\057sampleuser\057vizlib\057pull\0575)
+>>
+/Border [ 0 0 0 ]
+>>
+endobj
+xref
+0 15
+0000000000 65535 f 
+0000000015 00000 n 
+0000000054 00000 n 
+0000000113 00000 n 
+0000000162 00000 n 
+0000000353 00000 n 
+0000000450 00000 n 
+0000000536 00000 n 
+0000002782 00000 n 
+0000002958 00000 n 
+0000003160 00000 n 
+0000003358 00000 n 
+0000003552 00000 n 
+0000003753 00000 n 
+0000003954 00000 n 
+trailer
+<<
+/Size 15
+/Root 3 0 R
+/Info 1 0 R
+>>
+startxref
+4153
+%%EOF

@@ -8,10 +8,13 @@ from typing import Any
 
 import httpx
 from sqlalchemy import delete, or_, select
-from sqlalchemy.orm import Session, sessionmaker
+from sqlalchemy.orm import Session
 
+from cairn.connectors import AshbyConnector, GreenhouseConnector, LeverConnector
+from cairn.connectors.base import JobConnector
 from cairn.core.config import Settings
 from cairn.core.exceptions import NotFoundError, SourceBusyError
+from cairn.database import SessionFactory
 from cairn.database.models import (
     DeduplicationDecision,
     DiscoveryRun,
@@ -28,8 +31,6 @@ from cairn.database.models import (
     SourceRun,
     utcnow,
 )
-from cairn.discovery.connectors import AshbyConnector, GreenhouseConnector, LeverConnector
-from cairn.discovery.connectors.base import JobConnector
 from cairn.discovery.deduplication import canonicalize_url, evaluate, normalize_text
 from cairn.discovery.schemas import DiscoverySummary, JobObservation, SourceCreate
 
@@ -41,7 +42,7 @@ CONNECTORS: dict[str, type[JobConnector]] = {
 
 
 class DiscoveryService:
-    def __init__(self, factory: sessionmaker[Session], settings: Settings) -> None:
+    def __init__(self, factory: SessionFactory, settings: Settings) -> None:
         self.factory = factory
         self.settings = settings
 

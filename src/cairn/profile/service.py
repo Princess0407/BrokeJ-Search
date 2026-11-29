@@ -9,20 +9,11 @@ from pathlib import Path
 from typing import Any
 
 from sqlalchemy import func, select
-from sqlalchemy.orm import Session, sessionmaker
+from sqlalchemy.orm import Session
 
-from cairn.career_profile.extraction import PdfDocumentExtractor
-from cairn.career_profile.normalization import normalize_skill
-from cairn.career_profile.parser import DeterministicResumeParser
-from cairn.career_profile.schemas import (
-    CompletenessReport,
-    IngestionResult,
-    ParsedEntity,
-    ParsedProfile,
-    ValidationItem,
-)
 from cairn.core.config import Settings
 from cairn.core.exceptions import NotFoundError
+from cairn.database import SessionFactory
 from cairn.database.models import (
     Achievement,
     Candidate,
@@ -44,6 +35,16 @@ from cairn.database.models import (
     SourceFragment,
     ValidationReport,
     utcnow,
+)
+from cairn.profile.extraction import PdfDocumentExtractor
+from cairn.profile.normalization import normalize_skill
+from cairn.profile.parser import DeterministicResumeParser
+from cairn.profile.schemas import (
+    CompletenessReport,
+    IngestionResult,
+    ParsedEntity,
+    ParsedProfile,
+    ValidationItem,
 )
 
 TARGET_ROLES = [
@@ -80,7 +81,7 @@ def _semantic_hash(value: Any) -> str:
 
 
 class ProfileService:
-    def __init__(self, factory: sessionmaker[Session], settings: Settings) -> None:
+    def __init__(self, factory: SessionFactory, settings: Settings) -> None:
         self.factory = factory
         self.settings = settings
         self.extractor = PdfDocumentExtractor()
@@ -350,7 +351,7 @@ class ProfileService:
         entity_rows: dict[str, tuple[ProfileEntity, list[EntityStatement], ParsedEntity]],
         fragments: dict[str, SourceFragment],
     ) -> None:
-        competency_fragment = fragments.get("CORE COMPETENCIES")
+        competency_fragment = fragments.get("skills")
         for parsed_skill in parsed.skills:
             catalog = session.scalar(
                 select(SkillCatalog).where(
