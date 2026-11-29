@@ -1,7 +1,12 @@
 # Technical design
 
-Status: implemented design for Milestones 1–3
+> **Superseded.** This document describes the original Milestone 1–3 design for BrokeJ-Search.
+> The authoritative architecture is now [docs/architecture.md](architecture.md).
+> This file is retained as a historical record of the M1–M3 design decisions.
+
+Status: superseded — legacy M1–M3 design for BrokeJ-Search
 Last reviewed: 2026-11-11
+Superseded by: [docs/architecture.md](architecture.md) (Cairn P0, 2026-11-22)
 
 ## Architecture
 
