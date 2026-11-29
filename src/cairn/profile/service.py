@@ -351,7 +351,7 @@ class ProfileService:
         entity_rows: dict[str, tuple[ProfileEntity, list[EntityStatement], ParsedEntity]],
         fragments: dict[str, SourceFragment],
     ) -> None:
-        competency_fragment = fragments.get("CORE COMPETENCIES")
+        competency_fragment = fragments.get("skills")
         for parsed_skill in parsed.skills:
             catalog = session.scalar(
                 select(SkillCatalog).where(

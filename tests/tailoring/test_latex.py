@@ -214,17 +214,17 @@ def test_render_projects_marker(tmp_path: Path) -> None:
                 relevance_score=0.8,
                 supporting_requirements=[],
                 metadata={
-                    "name": "provtrack",
-                    "short_description": "ML Pipeline Provenance Tracker",
-                    "repository_url": "https://github.com/user/provtrack",
+                    "name": "traceroute-vis",
+                    "short_description": "Network Path Visualisation Dashboard",
+                    "repository_url": "https://github.com/alex-dev/traceroute-vis",
                 },
             )
         ],
     )
     result = LatexAdapter().render(plan, template, {})
     assert result is not None
-    assert "provtrack" in result
-    assert "ML Pipeline Provenance Tracker" in result
+    assert "traceroute-vis" in result
+    assert "Network Path Visualisation Dashboard" in result
     assert r"\repobar{" in result
 
 
@@ -244,16 +244,16 @@ def test_render_open_source_marker_single_statement(tmp_path: Path) -> None:
                 relevance_score=0.5,
                 supporting_requirements=[],
                 metadata={
-                    "repository": "ra3xdh/qucs-s",
-                    "evidence_url": "https://github.com/ra3xdh/qucs_s/pull/1728",
-                    "contribution_type": "2025",
+                    "repository": "example-org/netlib",
+                    "evidence_url": "https://github.com/example-org/netlib/pull/5",
+                    "contribution_type": "pull_request",
                 },
             )
         ],
     )
     result = LatexAdapter().render(plan, template, {})
     assert result is not None
-    assert "ra3xdh/qucs-s" in result
+    assert "example-org/netlib" in result
     assert "Added legend support" in result
 
 
@@ -272,7 +272,7 @@ def test_render_open_source_marker_multiple_statements_uses_itemize(tmp_path: Pa
                 statements=["PR #58 -- Fixed credential leakage", "PR #40 -- Added auth"],
                 relevance_score=0.7,
                 supporting_requirements=[],
-                metadata={"repository": "aayushch/laya"},
+                metadata={"repository": "fictorg/datastream"},
             )
         ],
     )
@@ -298,16 +298,16 @@ def test_render_achievements_marker(tmp_path: Path) -> None:
                 relevance_score=0.5,
                 supporting_requirements=[],
                 metadata={
-                    "name": "Microsoft Codess Mentee 2025",
-                    "description": "Selected for mentorship program.",
+                    "name": "FooBar Foundation Scholar 2025",
+                    "description": "Selected from 400 applicants in a competitive process.",
                 },
             )
         ],
     )
     result = LatexAdapter().render(plan, template, {})
     assert result is not None
-    assert "Microsoft Codess Mentee 2025" in result
-    assert "Selected for mentorship program" in result
+    assert "FooBar Foundation Scholar 2025" in result
+    assert "Selected from 400 applicants" in result
 
 
 def test_render_education_marker(tmp_path: Path) -> None:
@@ -326,12 +326,12 @@ def test_render_education_marker(tmp_path: Path) -> None:
                 relevance_score=0.5,
                 supporting_requirements=[],
                 metadata={
-                    "institution": "Acharya Institute of Technology",
-                    "degree": "Bachelor of Engineering",
-                    "discipline": "Electronics and Communications Engineering",
-                    "location": "Bangalore, IN",
-                    "start_date": "2023-08-01",
-                    "end_date": "2027-05-01",
+                    "institution": "Springfield Technical University",
+                    "degree": "BSc Computer Science",
+                    "discipline": None,
+                    "location": "Springfield, XY",
+                    "start_date": "2022-09-01",
+                    "end_date": "2026-05-01",
                     "expected_graduation": True,
                 },
             )
@@ -339,8 +339,8 @@ def test_render_education_marker(tmp_path: Path) -> None:
     )
     result = LatexAdapter().render(plan, template, {})
     assert result is not None
-    assert "Acharya Institute of Technology" in result
-    assert "Bachelor of Engineering" in result
+    assert "Springfield Technical University" in result
+    assert "BSc Computer Science" in result
     assert "Expected" in result
 
 
