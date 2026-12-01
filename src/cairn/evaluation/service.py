@@ -11,12 +11,15 @@ from sqlalchemy.orm import Session, sessionmaker
 from cairn.core.exceptions import NotFoundError
 from cairn.database.models import (
     Candidate,
+    DerivationInput,
+    DerivationRecord,
     Education,
     Experience,
     GitHubProfile,
     GitHubRepository,
     GrowthAssessment,
     Job,
+    JobDescriptionSnapshot,
     JobRequirement,
     PreferenceItem,
     ProfileEntity,
@@ -25,6 +28,7 @@ from cairn.database.models import (
     Recommendation,
     RepositoryAnalysis,
     RequirementEvidenceMatch,
+    RequirementSourceSnapshot,
     SkillCatalog,
     new_id,
     utcnow,
@@ -38,6 +42,12 @@ from cairn.evaluation.schemas import (
     RequirementAssessment,
     RequirementSource,
     ScoreDetail,
+)
+from cairn.provenance.hashing import (
+    NORMALIZATION_VERSION,
+    SERIALIZATION_VERSION,
+    canonical_source_json,
+    description_content_hash,
 )
 
 ENGINE_VERSION = "evaluation-v1"
@@ -78,6 +88,7 @@ class EvaluationService:
                 raise NotFoundError("Job not found")
             source = self._requirement_source(job)
             source_hash = self._source_hash(source)
+            self._ensure_requirement_source_snapshot(session, job, source, source_hash)
             existing = list(
                 session.scalars(
                     select(JobRequirement).where(
@@ -168,6 +179,33 @@ class EvaluationService:
                 if item.classification in {"self_reported", "unverified", "unknown"}
             ]
             contradictions = [item for item in evidence if item.classification == "contradictory"]
+            source = self._requirement_source(job)
+            req_snap_id = self._ensure_requirement_source_snapshot(
+                session, job, source, source_hash
+            )
+            derivation_rec = DerivationRecord(engine_version=ENGINE_VERSION)
+            session.add(derivation_rec)
+            session.flush()
+            session.add(
+                DerivationInput(
+                    derivation_record_id=derivation_rec.id,
+                    profile_version_id=candidate.current_profile_version_id,
+                )
+            )
+            if candidate.current_preference_version_id:
+                session.add(
+                    DerivationInput(
+                        derivation_record_id=derivation_rec.id,
+                        preference_version_id=candidate.current_preference_version_id,
+                    )
+                )
+            session.add(
+                DerivationInput(
+                    derivation_record_id=derivation_rec.id,
+                    requirement_source_snapshot_id=req_snap_id,
+                )
+            )
+            session.flush()
             assessment_id = new_id()
             now = utcnow()
             result = EvaluationResult(
@@ -201,6 +239,8 @@ class EvaluationService:
                 preference_version_id=candidate.current_preference_version_id,
                 engine_version=engine_version,
                 requirement_source_hash=source_hash,
+                requirement_source_snapshot_id=req_snap_id,
+                derivation_record_id=derivation_rec.id,
                 scores={key: value.model_dump(mode="json") for key, value in scores.items()},
                 eligibility=eligibility.model_dump(mode="json"),
                 missing_requirements=[item.model_dump(mode="json") for item in missing],
@@ -254,6 +294,51 @@ class EvaluationService:
                 )
             )
             return result
+
+    def _ensure_description_snapshot(self, session: Session, job: Job) -> str:
+        text = job.description_text or ""
+        content_hash = description_content_hash(text)
+        existing = session.scalar(
+            select(JobDescriptionSnapshot).where(
+                JobDescriptionSnapshot.job_id == job.id,
+                JobDescriptionSnapshot.content_hash == content_hash,
+            )
+        )
+        if existing:
+            return existing.id
+        snap = JobDescriptionSnapshot(
+            job_id=job.id,
+            content_hash=content_hash,
+            normalized_text=text,
+            normalization_version=NORMALIZATION_VERSION,
+            source_appearance_id=None,
+        )
+        session.add(snap)
+        session.flush()
+        return snap.id
+
+    def _ensure_requirement_source_snapshot(
+        self, session: Session, job: Job, source: RequirementSource, source_hash: str
+    ) -> str:
+        existing = session.scalar(
+            select(RequirementSourceSnapshot).where(
+                RequirementSourceSnapshot.job_id == job.id,
+                RequirementSourceSnapshot.source_hash == source_hash,
+            )
+        )
+        if existing:
+            return existing.id
+        desc_snap_id = self._ensure_description_snapshot(session, job)
+        snap = RequirementSourceSnapshot(
+            job_id=job.id,
+            job_description_snapshot_id=desc_snap_id,
+            source_hash=source_hash,
+            source_json=canonical_source_json(source),
+            serialization_version=SERIALIZATION_VERSION,
+        )
+        session.add(snap)
+        session.flush()
+        return snap.id
 
     def _assess_requirement(
         self, session: Session, candidate: Candidate, requirement: JobRequirement

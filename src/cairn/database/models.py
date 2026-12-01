@@ -603,6 +603,11 @@ class QualificationAssessment(Base):
     preference_version_id: Mapped[str | None] = mapped_column(ForeignKey("preference_versions.id"))
     engine_version: Mapped[str] = mapped_column(String(32))
     requirement_source_hash: Mapped[str] = mapped_column(String(64))
+    # P3 provenance links — nullable so pre-P3 rows remain valid
+    requirement_source_snapshot_id: Mapped[str | None] = mapped_column(
+        ForeignKey("requirement_source_snapshots.id")
+    )
+    derivation_record_id: Mapped[str | None] = mapped_column(ForeignKey("derivation_records.id"))
     scores: Mapped[dict[str, Any]] = mapped_column(JSON)
     eligibility: Mapped[dict[str, Any]] = mapped_column(JSON)
     missing_requirements: Mapped[list[dict[str, Any]]] = mapped_column(JSON, default=list)
@@ -701,3 +706,77 @@ class TailoredResume(Base):
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=utcnow, onupdate=utcnow
     )
+
+
+# ---------------------------------------------------------------------------
+# P3 provenance tables (migration 0006) — all append-only
+# ---------------------------------------------------------------------------
+
+
+class JobSourceAppearanceSnapshot(Base):
+    __tablename__ = "job_source_appearance_snapshots"
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    appearance_id: Mapped[str] = mapped_column(ForeignKey("job_source_appearances.id"), index=True)
+    raw_payload: Mapped[dict[str, Any]] = mapped_column(JSON)
+    payload_sha256: Mapped[str] = mapped_column(String(64), index=True)
+    fetched_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class JobDescriptionSnapshot(Base):
+    __tablename__ = "job_description_snapshots"
+    __table_args__ = (UniqueConstraint("job_id", "content_hash"),)
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    job_id: Mapped[str] = mapped_column(ForeignKey("jobs.id"), index=True)
+    # content_hash is SHA-256 of normalized_text bytes only — distinct from requirement_source_hash
+    content_hash: Mapped[str] = mapped_column(String(64), index=True)
+    normalized_text: Mapped[str] = mapped_column(Text)
+    normalization_version: Mapped[str] = mapped_column(String(64))
+    source_appearance_id: Mapped[str | None] = mapped_column(
+        ForeignKey("job_source_appearance_snapshots.id")
+    )
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class RequirementSourceSnapshot(Base):
+    __tablename__ = "requirement_source_snapshots"
+    __table_args__ = (UniqueConstraint("job_id", "source_hash"),)
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    job_id: Mapped[str] = mapped_column(ForeignKey("jobs.id"), index=True)
+    job_description_snapshot_id: Mapped[str] = mapped_column(
+        ForeignKey("job_description_snapshots.id")
+    )
+    # source_hash matches QualificationAssessment.requirement_source_hash for the same input
+    source_hash: Mapped[str] = mapped_column(String(64), index=True)
+    source_json: Mapped[str] = mapped_column(Text)
+    serialization_version: Mapped[str] = mapped_column(String(64))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class DerivationRecord(Base):
+    __tablename__ = "derivation_records"
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    engine_version: Mapped[str] = mapped_column(String(64))
+    prompt_version: Mapped[str | None] = mapped_column(String(64))
+    embedding_model_version: Mapped[str | None] = mapped_column(String(64))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    inputs: Mapped[list[DerivationInput]] = relationship(cascade="all, delete-orphan")
+
+
+class DerivationInput(Base):
+    __tablename__ = "derivation_inputs"
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    derivation_record_id: Mapped[str] = mapped_column(
+        ForeignKey("derivation_records.id"), index=True
+    )
+    # Exactly one FK is populated per row; others are NULL.
+    profile_version_id: Mapped[str | None] = mapped_column(ForeignKey("profile_versions.id"))
+    preference_version_id: Mapped[str | None] = mapped_column(ForeignKey("preference_versions.id"))
+    requirement_source_snapshot_id: Mapped[str | None] = mapped_column(
+        ForeignKey("requirement_source_snapshots.id")
+    )
+    job_description_snapshot_id: Mapped[str | None] = mapped_column(
+        ForeignKey("job_description_snapshots.id")
+    )
+    template_id: Mapped[str | None] = mapped_column(ForeignKey("resume_templates.id"))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
