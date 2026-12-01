@@ -3,7 +3,7 @@ from __future__ import annotations
 import hashlib
 import json
 import uuid
-from datetime import UTC, timedelta
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
 import httpx
@@ -20,11 +20,13 @@ from cairn.database.models import (
     DiscoveryRun,
     DiscoverySource,
     Job,
+    JobDescriptionSnapshot,
     JobFieldObservation,
     JobLifecycleEvent,
     JobLocation,
     JobSkillRequirement,
     JobSourceAppearance,
+    JobSourceAppearanceSnapshot,
     RetryItem,
     SourceCheckpoint,
     SourceLease,
@@ -33,6 +35,7 @@ from cairn.database.models import (
 )
 from cairn.discovery.deduplication import canonicalize_url, evaluate, normalize_text
 from cairn.discovery.schemas import DiscoverySummary, JobObservation, SourceCreate
+from cairn.provenance.hashing import NORMALIZATION_VERSION, description_content_hash
 
 CONNECTORS: dict[str, type[JobConnector]] = {
     "greenhouse": GreenhouseConnector,
@@ -346,6 +349,8 @@ class DiscoveryService:
                 appearance.field_origins = observation.field_origins
                 self._apply_observation(session, job, observation)
                 self._replace_field_observations(session, appearance, observation)
+                self._create_appearance_snapshot(session, appearance, now)
+                self._ensure_description_snapshot(session, job, appearance)
             if job.status in {"unavailable", "expired"}:
                 self._transition(session, job, "active", "source_reappeared")
             return "updated"
@@ -443,7 +448,50 @@ class DiscoveryService:
         session.add(appearance)
         session.flush()
         self._replace_field_observations(session, appearance, observation)
+        self._create_appearance_snapshot(session, appearance, now)
+        self._ensure_description_snapshot(session, job, appearance)
         return "created" if not best_result or best_result.outcome != "merge" else "updated"
+
+    def _create_appearance_snapshot(
+        self, session: Session, appearance: JobSourceAppearance, fetched_at: datetime
+    ) -> JobSourceAppearanceSnapshot:
+        snap = JobSourceAppearanceSnapshot(
+            appearance_id=appearance.id,
+            raw_payload=appearance.raw_payload,
+            payload_sha256=appearance.payload_sha256,
+            fetched_at=fetched_at,
+        )
+        session.add(snap)
+        session.flush()
+        return snap
+
+    def _ensure_description_snapshot(
+        self, session: Session, job: Job, appearance: JobSourceAppearance
+    ) -> None:
+        text = job.description_text or ""
+        content_hash = description_content_hash(text)
+        existing = session.scalar(
+            select(JobDescriptionSnapshot).where(
+                JobDescriptionSnapshot.job_id == job.id,
+                JobDescriptionSnapshot.content_hash == content_hash,
+            )
+        )
+        if existing:
+            return
+        app_snap = session.scalar(
+            select(JobSourceAppearanceSnapshot)
+            .where(JobSourceAppearanceSnapshot.appearance_id == appearance.id)
+            .order_by(JobSourceAppearanceSnapshot.created_at.desc())
+        )
+        session.add(
+            JobDescriptionSnapshot(
+                job_id=job.id,
+                content_hash=content_hash,
+                normalized_text=text,
+                normalization_version=NORMALIZATION_VERSION,
+                source_appearance_id=app_snap.id if app_snap else None,
+            )
+        )
 
     def _apply_observation(self, session: Session, job: Job, value: JobObservation) -> None:
         job.title = value.title
