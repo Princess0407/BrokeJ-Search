@@ -140,7 +140,7 @@ uv run mypy src
 
 ## Licence
 
-Apache-2.0. See [LICENSE](LICENSE).
+Apache-2.0. See (LICENSE).
 
 ## Documentation
 
