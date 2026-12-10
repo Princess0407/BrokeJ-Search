@@ -152,7 +152,9 @@ def test_invalid_derivation_input_record_id_rejected(runtime: Runtime) -> None:
 
 
 def test_null_snapshot_fks_are_valid(runtime: Runtime) -> None:
-    """NULL values on nullable FKs must not raise IntegrityError."""
+    """NULL values on nullable FKs must not raise IntegrityError, and must
+    actually persist as NULL (not silently coerced or dropped) once reloaded
+    from a fresh session."""
     with runtime.factory.begin() as session:
         c, j, pv_id = _make_candidate_and_job(session)
         row = _bare_assessment(c, j, pv_id, "null")
@@ -160,6 +162,14 @@ def test_null_snapshot_fks_are_valid(runtime: Runtime) -> None:
         row.requirement_source_snapshot_id = None
         row.derivation_record_id = None
         session.add(row)
+        session.flush()
+        assessment_id = row.id
+
+    with runtime.factory() as session:
+        reloaded = session.get(QualificationAssessment, assessment_id)
+        assert reloaded is not None, "Row was not actually persisted"
+        assert reloaded.requirement_source_snapshot_id is None
+        assert reloaded.derivation_record_id is None
 
 
 # ---------------------------------------------------------------------------
