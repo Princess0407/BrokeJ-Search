@@ -1,0 +1,141 @@
+"""Adversarial testing programme, section 5: P4 LLM router adversarial tests.
+
+Uses a fake in-process provider (no real network, no real API key) that
+records every request it receives, so tests can assert what never reached
+the provider -- not just what the router returned.
+"""
+
+from __future__ import annotations
+
+import asyncio
+
+import pytest
+
+from cairn.core.exceptions import ConsentRequiredError, ProviderError
+from cairn.llm.router import LLMRouter
+from cairn.llm.schemas import EmbeddingResult, InferenceRequest, InferenceResponse
+
+
+class _RecordingProvider:
+    def __init__(self, name: str, provider_type: str = "remote") -> None:
+        self.name = name
+        self.provider_type = provider_type
+        self.model = "fake-model"
+        self.received_requests: list[InferenceRequest] = []
+
+    async def complete(self, request: InferenceRequest) -> InferenceResponse:
+        self.received_requests.append(request)
+        return InferenceResponse(
+            text=f"response to {request.prompt}", provider=self.name, model=self.model, latency_ms=1
+        )
+
+    async def embed(self, texts: list[str]) -> EmbeddingResult:
+        return EmbeddingResult(
+            vectors=[[0.1, 0.2]] * len(texts),
+            provider=self.name,
+            model=self.model,
+            dimension=2,
+            latency_ms=1,
+        )
+
+    async def health_check(self) -> bool:
+        return True
+
+
+def _req(privacy_class: str = "public", prompt: str = "hi", **kw) -> InferenceRequest:
+    return InferenceRequest(
+        task_type="text_completion", privacy_class=privacy_class, prompt=prompt, **kw
+    )
+
+
+def test_consent_revoked_between_calls_blocks_even_a_would_be_cache_hit() -> None:
+    """Consent must be re-checked on every call, including one that would
+    otherwise be served from cache -- a prior grant must not be baked into
+    a cached response that outlives the grant."""
+    consented = {"hosted": True}
+    remote = _RecordingProvider("hosted")
+    router = LLMRouter({"hosted": remote}, is_consented=lambda name: consented[name])
+
+    asyncio.run(router.complete(_req(prompt="same")))
+    assert len(remote.received_requests) == 1
+
+    consented["hosted"] = False
+    with pytest.raises(ConsentRequiredError):
+        asyncio.run(router.complete(_req(prompt="same")))
+    # The provider must not have been re-invoked, AND the earlier cached
+    # response must not have been returned either -- the call simply failed.
+    assert len(remote.received_requests) == 1
+
+
+def test_disallowed_privacy_class_never_reaches_the_provider() -> None:
+    """A sensitive-classified request to a remote provider must be rejected
+    before any network-shaped call is made -- verified by asserting the
+    fake provider's `complete` was never invoked, not just that the router
+    raised."""
+    remote = _RecordingProvider("hosted")
+    router = LLMRouter({"hosted": remote}, is_consented=lambda name: True)
+    with pytest.raises(ProviderError):
+        asyncio.run(router.complete(_req(privacy_class="sensitive")))
+    assert remote.received_requests == []
+
+
+def test_no_consent_never_reaches_the_provider_even_with_valid_privacy_class() -> None:
+    remote = _RecordingProvider("hosted")
+    router = LLMRouter({"hosted": remote}, is_consented=lambda name: False)
+    with pytest.raises(ConsentRequiredError):
+        asyncio.run(router.complete(_req(privacy_class="public")))
+    assert remote.received_requests == []
+
+
+@pytest.mark.parametrize(
+    "mutate",
+    [
+        lambda r: _req(prompt="different prompt text"),
+        lambda r: InferenceRequest(
+            task_type="text_completion",
+            privacy_class="public",
+            prompt="hi",
+            provider=None,
+            max_tokens=999,
+        ),
+        lambda r: InferenceRequest(
+            task_type="text_completion",
+            privacy_class="public",
+            prompt="hi",
+            provider=None,
+            temperature=0.99,
+        ),
+    ],
+    ids=["prompt", "max_tokens", "temperature"],
+)
+def test_cache_key_is_sensitive_to_every_material_input_not_just_prompt(mutate) -> None:
+    """Changing task_type or generation settings (max_tokens here) while
+    keeping the prompt text identical must still produce a cache miss --
+    the cache key must cover the full material input set, not just the
+    prompt string."""
+    local = _RecordingProvider("local", "local")
+    router = LLMRouter({"local": local}, is_consented=lambda name: False)
+    first_req = _req(prompt="hi")
+    asyncio.run(router.complete(first_req))
+    second_req = mutate(first_req)
+    _, cached = asyncio.run(router.complete(second_req))
+    assert cached is False
+    assert len(local.received_requests) == 2
+
+
+def test_cache_is_scoped_per_provider_not_shared_across_providers() -> None:
+    """Two different providers given the byte-identical prompt/settings
+    must not share a cache entry -- a response generated by provider A must
+    never be served as a cache hit when the caller asked for provider B."""
+    provider_a = _RecordingProvider("provider-a", "local")
+    provider_b = _RecordingProvider("provider-b", "local")
+    router = LLMRouter(
+        {"provider-a": provider_a, "provider-b": provider_b}, is_consented=lambda name: False
+    )
+    asyncio.run(router.complete(_req(prompt="shared", provider="provider-a")))
+    response_b, cached_b = asyncio.run(
+        router.complete(_req(prompt="shared", provider="provider-b"))
+    )
+    assert cached_b is False
+    assert response_b.provider == "provider-b"
+    assert len(provider_b.received_requests) == 1
