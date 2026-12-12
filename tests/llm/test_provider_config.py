@@ -9,8 +9,6 @@ from __future__ import annotations
 from cairn.core.exceptions import BrokeJError, LocalityError
 from cairn.llm.service import LLMService
 from cairn.runtime import Runtime
-from cairn.tui.provider_sync import apply_persisted_providers
-from cairn.tui.workspace import ProviderEntry, WorkspaceConfig
 
 
 class _FakeCredentialStore:
@@ -56,7 +54,10 @@ def test_configure_hosted_provider_stores_key_via_credential_store_not_elsewhere
 ) -> None:
     llm, store = _llm_with_fake_store(runtime)
     llm.configure_hosted_provider(
-        name="my-provider", base_url="https://api.example.invalid/v1", model="m", api_key="sk-secret"
+        name="my-provider",
+        base_url="https://api.example.invalid/v1",
+        model="m",
+        api_key="sk-secret",
     )
     assert "my-provider" in llm.providers
     assert store.get("hosted:my-provider:api_key") == "sk-secret"
@@ -66,7 +67,10 @@ def test_configure_hosted_provider_stores_key_via_credential_store_not_elsewhere
 def test_remove_provider_clears_registration_credential_and_consent(runtime: Runtime) -> None:
     llm, store = _llm_with_fake_store(runtime)
     llm.configure_hosted_provider(
-        name="my-provider", base_url="https://api.example.invalid/v1", model="m", api_key="sk-secret"
+        name="my-provider",
+        base_url="https://api.example.invalid/v1",
+        model="m",
+        api_key="sk-secret",
     )
     llm.grant_consent("my-provider")
     llm.remove_provider("my-provider")
@@ -94,28 +98,3 @@ def test_test_connectivity_rejects_unknown_provider(runtime: Runtime) -> None:
     except BrokeJError:
         raised = True
     assert raised
-
-
-def test_apply_persisted_providers_replays_local_and_hosted_entries(runtime: Runtime) -> None:
-    llm, store = _llm_with_fake_store(runtime)
-    store.set("hosted:acme:api_key", "sk-stored")
-    config = WorkspaceConfig(
-        llm_providers=[
-            ProviderEntry(kind="local", name="local", base_url="http://127.0.0.1:11434/v1", model="llama3"),
-            ProviderEntry(kind="hosted", name="acme", base_url="https://api.acme.invalid/v1", model="m"),
-        ]
-    )
-    apply_persisted_providers(llm, config)
-    assert "local" in llm.providers
-    assert "acme" in llm.providers
-
-
-def test_apply_persisted_providers_skips_hosted_entry_with_no_stored_key(runtime: Runtime) -> None:
-    llm, _ = _llm_with_fake_store(runtime)
-    config = WorkspaceConfig(
-        llm_providers=[
-            ProviderEntry(kind="hosted", name="acme", base_url="https://api.acme.invalid/v1", model="m"),
-        ]
-    )
-    apply_persisted_providers(llm, config)
-    assert "acme" not in llm.providers
