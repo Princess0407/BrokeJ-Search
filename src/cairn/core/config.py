@@ -4,7 +4,7 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Any
 
-from pydantic import AliasChoices, Field, model_validator
+from pydantic import AliasChoices, Field, SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 # Maps BROKEJ_ (deprecated) → CAIRN_ (canonical)
@@ -20,7 +20,14 @@ _LEGACY_MAP = {
 
 
 class Settings(BaseSettings):
-    model_config = SettingsConfigDict(env_file=".env", extra="ignore")
+    # populate_by_name=True matters here: every field below sets validation_alias,
+    # and without this, pydantic refuses to populate a field from its own keyword
+    # name at all (only from the alias/env var) — so `Settings(source_storage=...)`
+    # silently falls back to the field default instead of erroring or applying.
+    # Discovered 2026-12-06: this caused `Settings(source_storage=tmp_path / "sources")`
+    # in test/demo code to be silently ignored, writing real application manifests into
+    # the repo's `data/sources/applications/` instead of the intended temp directory.
+    model_config = SettingsConfigDict(env_file=".env", extra="ignore", populate_by_name=True)
 
     database_url: str = Field(
         default="sqlite:///./data/brokej.db",
@@ -29,6 +36,10 @@ class Settings(BaseSettings):
     source_storage: Path = Field(
         default=Path("./data/sources"),
         validation_alias=AliasChoices("CAIRN_SOURCE_STORAGE", "BROKEJ_SOURCE_STORAGE"),
+    )
+    workspace_config_path: Path = Field(
+        default=Path("./data/workspace.json"),
+        validation_alias="CAIRN_WORKSPACE_CONFIG",
     )
     log_level: str = Field(
         default="INFO",
@@ -54,6 +65,23 @@ class Settings(BaseSettings):
     scheduler_timezone: str = Field(
         default="UTC",
         validation_alias=AliasChoices("CAIRN_SCHEDULER_TIMEZONE", "BROKEJ_SCHEDULER_TIMEZONE"),
+    )
+
+    # P4 — optional, privacy-gated LLM router. Unset by default: No-LLM mode.
+    llm_local_base_url: str | None = Field(
+        default=None, validation_alias="CAIRN_LLM_LOCAL_BASE_URL"
+    )
+    llm_local_model: str | None = Field(default=None, validation_alias="CAIRN_LLM_LOCAL_MODEL")
+    llm_hosted_base_url: str | None = Field(
+        default=None, validation_alias="CAIRN_LLM_HOSTED_BASE_URL"
+    )
+    llm_hosted_model: str | None = Field(default=None, validation_alias="CAIRN_LLM_HOSTED_MODEL")
+    llm_hosted_api_key: SecretStr | None = Field(
+        default=None, validation_alias="CAIRN_LLM_HOSTED_API_KEY"
+    )
+    llm_hosted_provider_name: str = Field(
+        default="hosted-openai-compatible",
+        validation_alias="CAIRN_LLM_HOSTED_PROVIDER_NAME",
     )
 
     @model_validator(mode="before")

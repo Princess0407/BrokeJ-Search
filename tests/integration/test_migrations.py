@@ -31,6 +31,14 @@ def test_migration_upgrade_and_downgrade(tmp_path: Path) -> None:
         "job_source_appearance_snapshots",
         "derivation_records",
         "derivation_inputs",
+        "applications",
+        "application_status_events",
+        "answer_vault_entries",
+        "application_answers",
+        "llm_provider_consent",
+        "llm_attribution",
+        "embedding_indexes",
+        "notification_outbox",
     } <= tables
     candidate_foreign_keys = {
         tuple(value["constrained_columns"])

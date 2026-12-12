@@ -31,7 +31,11 @@ def runtime(tmp_path: Path) -> Iterator[Runtime]:
     config = Config(str(ROOT / "alembic.ini"))
     config.set_main_option("script_location", str(ROOT / "alembic"))
     command.upgrade(config, "head")
-    settings = Settings(database_url=database_url, source_storage=tmp_path / "sources")
+    settings = Settings(
+        database_url=database_url,
+        source_storage=tmp_path / "sources",
+        workspace_config_path=tmp_path / "workspace.json",
+    )
     value = create_runtime(settings)
     yield value
     value.engine.dispose()

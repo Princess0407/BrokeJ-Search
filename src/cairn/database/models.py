@@ -17,6 +17,7 @@ from sqlalchemy import (
     String,
     Text,
     UniqueConstraint,
+    text,
 )
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -691,6 +692,9 @@ class TailoredResume(Base):
     job_id: Mapped[str] = mapped_column(ForeignKey("jobs.id"), index=True)
     profile_version_id: Mapped[str] = mapped_column(ForeignKey("profile_versions.id"))
     template_id: Mapped[str | None] = mapped_column(ForeignKey("resume_templates.id"))
+    # P5: relational provenance link (migration 0009), mirroring the pattern already
+    # used by qualification_assessments. Nullable so pre-0009 rows remain valid.
+    derivation_record_id: Mapped[str | None] = mapped_column(ForeignKey("derivation_records.id"))
     engine_version: Mapped[str] = mapped_column(String(64))
     content_snapshot: Mapped[dict[str, Any]] = mapped_column(JSON)
     source_tex: Mapped[str | None] = mapped_column(Text)
@@ -780,3 +784,174 @@ class DerivationInput(Base):
     )
     template_id: Mapped[str | None] = mapped_column(ForeignKey("resume_templates.id"))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+# ---------------------------------------------------------------------------
+# P7 application packets and answer vault (migration 0007)
+# ---------------------------------------------------------------------------
+
+
+class Application(Base):
+    __tablename__ = "applications"
+    __table_args__ = (
+        CheckConstraint(
+            "status IN ('opportunity_identified','candidate_approved_preparation',"
+            "'packet_preparing','packet_ready','candidate_reviewing',"
+            "'candidate_approved_submission','manual_handoff_ready','submitted',"
+            "'outcome_recorded','candidate_rejected')"
+        ),
+        Index("ix_applications_candidate_job", "candidate_id", "job_id"),
+        Index(
+            "uq_applications_candidate_job_active",
+            "candidate_id",
+            "job_id",
+            unique=True,
+            sqlite_where=text("status NOT IN ('outcome_recorded','candidate_rejected')"),
+        ),
+    )
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    candidate_id: Mapped[str] = mapped_column(ForeignKey("candidates.id"), index=True)
+    job_id: Mapped[str] = mapped_column(ForeignKey("jobs.id"), index=True)
+    tailored_resume_id: Mapped[str | None] = mapped_column(ForeignKey("tailored_resumes.id"))
+    status: Mapped[str] = mapped_column(String(40), default="opportunity_identified", index=True)
+    cover_letter_text: Mapped[str | None] = mapped_column(Text)
+    notes: Mapped[str | None] = mapped_column(Text)
+    export_path: Mapped[str | None] = mapped_column(Text)
+    outcome: Mapped[str | None] = mapped_column(String(40))
+    rejection_reason: Mapped[str | None] = mapped_column(Text)
+    submitted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utcnow, onupdate=utcnow
+    )
+    history: Mapped[list[ApplicationStatusEvent]] = relationship(cascade="all, delete-orphan")
+    answers: Mapped[list[ApplicationAnswer]] = relationship(cascade="all, delete-orphan")
+
+
+class ApplicationStatusEvent(Base):
+    __tablename__ = "application_status_events"
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    application_id: Mapped[str] = mapped_column(ForeignKey("applications.id"), index=True)
+    old_status: Mapped[str | None] = mapped_column(String(40))
+    new_status: Mapped[str] = mapped_column(String(40))
+    reason: Mapped[str | None] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class AnswerVaultEntry(Base):
+    __tablename__ = "answer_vault_entries"
+    __table_args__ = (
+        UniqueConstraint("candidate_id", "question_key"),
+        CheckConstraint("classification IN ('ordinary','personal','sensitive','highly_sensitive')"),
+    )
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    candidate_id: Mapped[str] = mapped_column(ForeignKey("candidates.id"), index=True)
+    question_key: Mapped[str] = mapped_column(String(64), index=True)
+    question_text: Mapped[str] = mapped_column(Text)
+    answer_text: Mapped[str] = mapped_column(Text)
+    classification: Mapped[str] = mapped_column(String(20))
+    source: Mapped[str] = mapped_column(String(40), default="candidate_provided")
+    review_state: Mapped[str] = mapped_column(String(20), default="unreviewed")
+    last_confirmed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utcnow, onupdate=utcnow
+    )
+
+
+class ApplicationAnswer(Base):
+    __tablename__ = "application_answers"
+    __table_args__ = (
+        CheckConstraint("classification IN ('ordinary','personal','sensitive','highly_sensitive')"),
+        CheckConstraint("review_state IN ('unreviewed','confirmed')"),
+    )
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    application_id: Mapped[str] = mapped_column(ForeignKey("applications.id"), index=True)
+    vault_entry_id: Mapped[str | None] = mapped_column(ForeignKey("answer_vault_entries.id"))
+    question_text: Mapped[str] = mapped_column(Text)
+    answer_text: Mapped[str] = mapped_column(Text)
+    classification: Mapped[str] = mapped_column(String(20))
+    review_state: Mapped[str] = mapped_column(String(20), default="unreviewed")
+    reviewed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+# --- P4: LLM router consent, attribution, and embedding cache (migration 0008) ---
+
+
+class LlmProviderConsent(Base):
+    """Per-provider consent record. Revocable; revoking disables the provider
+    immediately (checked by the router on every dispatch, not cached)."""
+
+    __tablename__ = "llm_provider_consent"
+    __table_args__ = (UniqueConstraint("provider"),)
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    provider: Mapped[str] = mapped_column(String(80), index=True)
+    disclosure_acknowledged_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    consented_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class LlmAttribution(Base):
+    """Append-only record of every generated output: provider/model attribution,
+    privacy class, and usage/latency metadata. Never stores prompt or response text."""
+
+    __tablename__ = "llm_attribution"
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    subject_type: Mapped[str] = mapped_column(String(80), index=True)
+    subject_id: Mapped[str] = mapped_column(String(80), index=True)
+    provider: Mapped[str] = mapped_column(String(80))
+    model: Mapped[str] = mapped_column(String(120))
+    task_type: Mapped[str] = mapped_column(String(40))
+    privacy_class: Mapped[str] = mapped_column(String(20))
+    prompt_hash: Mapped[str] = mapped_column(String(64))
+    cached: Mapped[bool] = mapped_column(Boolean, default=False)
+    usage_prompt_tokens: Mapped[int | None] = mapped_column(Integer)
+    usage_completion_tokens: Mapped[int | None] = mapped_column(Integer)
+    latency_ms: Mapped[int | None] = mapped_column(Integer)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class EmbeddingIndexEntry(Base):
+    """Rebuildable vector cache. `content_hash` is the cache key: a changed
+    subject invalidates its entry by simply no longer matching on lookup."""
+
+    __tablename__ = "embedding_indexes"
+    __table_args__ = (UniqueConstraint("subject_type", "subject_id"),)
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    subject_type: Mapped[str] = mapped_column(String(80), index=True)
+    subject_id: Mapped[str] = mapped_column(String(80), index=True)
+    content_hash: Mapped[str] = mapped_column(String(64))
+    provider: Mapped[str] = mapped_column(String(80))
+    model: Mapped[str] = mapped_column(String(120))
+    dimension: Mapped[int] = mapped_column(Integer)
+    vector_json: Mapped[str] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utcnow, onupdate=utcnow
+    )
+
+
+# --- P8: durable notification outbox (migration 0010) ---
+
+
+class NotificationOutboxEntry(Base):
+    """Durable outbox. Never owns or mutates domain state (ADR-001 rule 5) —
+    it only records that a notification should be, or was, delivered."""
+
+    __tablename__ = "notification_outbox"
+    __table_args__ = (
+        UniqueConstraint("dedup_key"),
+        CheckConstraint("status IN ('pending','in_progress','delivered','failed')"),
+    )
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    kind: Mapped[str] = mapped_column(String(80))
+    payload: Mapped[dict[str, Any]] = mapped_column(JSON)
+    dedup_key: Mapped[str] = mapped_column(String(128))
+    status: Mapped[str] = mapped_column(String(20), default="pending", index=True)
+    attempts: Mapped[int] = mapped_column(Integer, default=0)
+    next_attempt_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
+    last_error: Mapped[str | None] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    delivered_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    claimed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
