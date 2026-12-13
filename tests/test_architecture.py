@@ -72,6 +72,16 @@ def test_profile_does_not_import_apscheduler() -> None:
     assert not bad, f"cairn.profile imports apscheduler: {bad}"
 
 
+def test_notifications_does_not_import_driving_adapters() -> None:
+    bad = _package_imports(_cairn("notifications")) & DRIVING_ADAPTERS
+    assert not bad, f"cairn.notifications imports driving adapters: {bad}"
+
+
+def test_notifications_does_not_import_apscheduler() -> None:
+    bad = _package_imports(_cairn("notifications")) & INFRA_FORBIDDEN_IN_DOMAIN
+    assert not bad, f"cairn.notifications imports apscheduler: {bad}"
+
+
 def test_discovery_does_not_import_apscheduler() -> None:
     bad = _package_imports(_cairn("discovery")) & {"apscheduler"}
     assert not bad, f"cairn.discovery imports apscheduler: {bad}"
