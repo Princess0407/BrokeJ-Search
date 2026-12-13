@@ -1,6 +1,6 @@
 # Discovery source capabilities
 
-Last reviewed: 2026-11-22
+Last reviewed: 2026-12-06
 
 ## Status language
 
@@ -26,8 +26,8 @@ Last reviewed: 2026-11-22
 | YC Work at a Startup | No public discovery API identified | Some | N/A | **Deferred** — accept user-provided URLs only |
 | Indeed | Partner provisioned API (posting/management, not discovery) | OAuth/partner | Product-specific | **Prohibited** — do not scrape search results |
 | LinkedIn | Partner Talent APIs (posting/management) | OAuth/approved | Product-specific | **Prohibited** — no general discovery API; no scraping |
-| Adzuna | Public search API (requires registration) | API key | Cursor-based | **Deferred** — pending API terms review |
-| Remotive | Public RSS feed | None | Feed | **Deferred** — pending terms and schema review |
+| Adzuna | Public search API (requires registration) | API key | Cursor-based | **Deferred** — requires registering for `app_id`/`app_key`, which this environment cannot do; implementing it untested against the real API would contradict "an unavailable or undocumented source must not be represented as implemented." Terms reviewed 2026-12-06: routes all queries through Adzuna, prohibits contacting the underlying listing provider, reserves the right to change terms. Re-evaluate once real credentials are available. |
+| Remotive | Public JSON API (`remotive.com/api/remote-jobs`) | None required | No cursor; single response, `search`/`category`/`company_name` filters | **Implemented (fixture-tested)** |
 | X/Twitter | Official API (authenticated, rate-limited) | Required | Cursor | **Deferred** — leads only, not verified vacancies |
 | RSS/community boards | Per-feed | Usually none | Feed timestamps | **Deferred** — extension point, per-feed review required |
 | Manual import | User-supplied URL or file | User supplies | N/A | **Deferred** — planned after initial connectors |
@@ -69,12 +69,45 @@ Last reviewed: 2026-11-22
 - **Policy URL**: [Ashby public Job Postings API](https://developers.ashbyhq.com/docs/public-job-posting-api)
 - **Policy last reviewed**: 2026-11-11
 
+### Remotive
+
+- **API**: `GET remotive.com/api/remote-jobs` — a cross-company remote-job feed, not a single
+  employer's board (unlike the three connectors above). Documentation:
+  [remotive-com/remote-jobs-api](https://github.com/remotive-com/remote-jobs-api).
+- **Auth**: None required.
+- **Pagination**: None documented; a single response returns the full matching set. `limit` is
+  documented but was observed on 2026-12-06 to not reliably cap results — treated as advisory
+  only, not relied on.
+- **Configuration**: `board_identifier` doubles as an optional free-text `search` filter (empty
+  string = unfiltered feed); `config["category"]`/`config["company_name_filter"]` map to the
+  API's own `category`/`company_name` parameters.
+- **Source ID**: Remotive's numeric `id` field.
+- **Rate limiting / terms** (reviewed 2026-12-06, live-fetched from the GitHub README and legal
+  notice): no more than ~2 requests/minute, recommended cap ~4/day. Cairn's discovery scheduler
+  defaults to one run per day, well under that. Must link back to the Remotive listing URL with
+  attribution (`listing_url`/`application_url` are always set to the Remotive detail page) and
+  must not republish listings to another job board or aggregator — not applicable, since Cairn
+  is a private single-candidate tool that only stores matches in the user's own local database.
+  Remotive delays listings by 24h upstream; no action needed on Cairn's side.
+- **Observed data-safety note**: live job description HTML occasionally contains text addressed
+  to an AI/LLM reader (e.g. asking it to insert a specific word into an application). This is
+  job-posting content, never an instruction to Cairn or to any LLM Cairn might route a job
+  description through — `description_text`/`description_html` are stored as inert data and are
+  never treated as directives by any part of the pipeline (P4's `LLMService` never feeds raw job
+  description text to a provider as an instruction channel). Documented here as a known, observed
+  prompt-injection attempt pattern in live third-party data for anyone extending this connector.
+- **Testing**: Fixture-tested (`tests/discovery/test_connectors.py`, `tests/fixtures/remotive.json`
+  — normalization, filter query-param passthrough, rate-limit retry, malformed/empty/missing-field
+  schema drift). Live smoke test: not run (no outbound network access in this environment).
+- **Policy URL**: [Remotive Remote Jobs Public API](https://remotive.com/remote-jobs/api) /
+  [GitHub API docs](https://github.com/remotive-com/remote-jobs-api)
+- **Policy last reviewed**: 2026-12-06
+
 ## Planned sources (P9+)
 
 | Source | Prerequisite before implementation |
 |--------|-----------------------------------|
-| Adzuna | Review current API terms; test with real API key; write fixtures |
-| Remotive | Review current feed terms and schema; write fixtures |
+| Adzuna | Register for a real `app_id`/`app_key`; test against the live API with real credentials; write fixtures |
 | Manual import | Implement URL/file import with provenance tracking |
 
 ## Source policy principles
@@ -90,6 +123,8 @@ Last reviewed: 2026-11-22
 - [Greenhouse Job Board API](https://docs.greenhouse.io/job-board.html)
 - [Lever Postings API](https://github.com/lever/postings-api)
 - [Ashby public Job Postings API](https://developers.ashbyhq.com/docs/public-job-posting-api)
+- [Remotive Remote Jobs Public API](https://remotive.com/remote-jobs/api) / [GitHub docs](https://github.com/remotive-com/remote-jobs-api)
+- [Adzuna Developer Terms of Service](https://developer.adzuna.com/docs/terms_of_service)
 - [Wellfound Talent General Terms](https://wellfound.com/terms) — harvesting/scraping restricted
 - [Indeed Partner Documentation](https://docs.indeed.com/) — partner/provisioned APIs; not a general search feed
 - [LinkedIn Job Posting API](https://learn.microsoft.com/en-us/linkedin/talent/job-postings/api/create-jobs) — approved employer API; not a general discovery feed

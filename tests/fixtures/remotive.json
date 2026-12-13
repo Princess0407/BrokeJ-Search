@@ -1,0 +1,36 @@
+{
+  "job-count": 2,
+  "total-job-count": 2,
+  "jobs": [
+    {
+      "id": 9001001,
+      "url": "https://remotive.com/remote-jobs/software-dev/backend-engineer-9001001",
+      "title": "Backend Engineer",
+      "company_name": "Fictional Example Co ",
+      "company_logo": "https://remotive.com/job/9001001/logo",
+      "company_logo_url": "https://remotive.com/job/9001001/logo",
+      "category": "Software Development",
+      "tags": ["python", "distributed systems"],
+      "job_type": "full_time",
+      "publication_date": "2026-11-20T10:00:00",
+      "candidate_required_location": "Worldwide",
+      "salary": "$90k - $120k",
+      "description": "<p>Build reliable <strong>distributed APIs</strong>.</p>"
+    },
+    {
+      "id": 9001002,
+      "url": "https://remotive.com/remote-jobs/writing/freelance-copywriter-9001002",
+      "title": "Freelance Copywriter",
+      "company_name": "Another Fictional Co",
+      "company_logo": "https://remotive.com/job/9001002/logo",
+      "company_logo_url": "https://remotive.com/job/9001002/logo",
+      "category": "Writing",
+      "tags": ["copywriting"],
+      "job_type": "freelance",
+      "publication_date": "2026-11-21T08:30:00",
+      "candidate_required_location": "Europe, EMEA",
+      "salary": "",
+      "description": "<p>Write marketing copy for a remote-first team.</p>"
+    }
+  ]
+}
