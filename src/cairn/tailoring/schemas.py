@@ -70,6 +70,7 @@ class TailoredResumeResult(BaseModel):
     candidate_id: str
     job_id: str
     profile_version_id: str
+    derivation_record_id: str | None = None
     engine_version: str
     source_tex: str | None = None
     compilation: CompilationResult

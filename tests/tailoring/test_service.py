@@ -93,3 +93,30 @@ def test_list_for_candidate(runtime: Runtime, resume_path: Path) -> None:
     runtime.tailoring.generate("candidate", job_id2)
     resumes = runtime.tailoring.list_for_candidate("candidate")
     assert len(resumes) == 2
+
+
+def test_generate_records_provenance_via_derivation_record(
+    runtime: Runtime, resume_path: Path
+) -> None:
+    """P5<->P3 integration: a generated resume must be explainable — which
+    profile version produced it — through a relational derivation_records
+    row, the same mechanism qualification_assessments already uses."""
+    from sqlalchemy import select
+
+    from cairn.database.models import DerivationInput, DerivationRecord
+
+    seed_candidate(runtime, resume_path)
+    job_id = seed_job(runtime, required_skills=["Python"])
+    result = runtime.tailoring.generate("candidate", job_id)
+
+    assert result.derivation_record_id is not None
+    with runtime.factory() as session:
+        record = session.get(DerivationRecord, result.derivation_record_id)
+        assert record is not None
+        assert record.engine_version == result.engine_version
+        inputs = list(
+            session.scalars(
+                select(DerivationInput).where(DerivationInput.derivation_record_id == record.id)
+            )
+        )
+        assert any(i.profile_version_id == result.profile_version_id for i in inputs)
