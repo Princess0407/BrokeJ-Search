@@ -68,6 +68,13 @@ def _parser() -> argparse.ArgumentParser:
     run.add_argument("--source-id", action="append")
     discovery_commands.add_parser("worker")
 
+    notifications = commands.add_parser("notifications")
+    notifications_commands = notifications.add_subparsers(
+        dest="notifications_command", required=True
+    )
+    notifications_commands.add_parser("pending")
+    notifications_commands.add_parser("deliver")
+
     application = commands.add_parser("application")
     application_commands = application.add_subparsers(dest="application_command", required=True)
     identify = application_commands.add_parser("identify")
@@ -195,6 +202,12 @@ def main() -> None:
                 runtime.settings.discovery_interval_minutes,
                 runtime.settings.scheduler_timezone,
             ).start()
+        return
+    if args.command == "notifications":
+        if args.notifications_command == "pending":
+            _print([n.model_dump(mode="json") for n in runtime.notifications.list_pending()])
+        else:
+            _print(runtime.notifications.deliver_pending())
         return
     if args.command == "application":
         cmd = args.application_command

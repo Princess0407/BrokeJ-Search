@@ -199,6 +199,10 @@ def create_app(runtime: Runtime | None = None) -> FastAPI:
     ) -> dict[str, Any]:
         return runtime.tailoring.reject(resume_id, request.reason).model_dump(mode="json")
 
+    @app.get("/notifications/pending")
+    def notifications_pending() -> list[dict[str, Any]]:
+        return [n.model_dump(mode="json") for n in runtime.notifications.list_pending()]
+
     @app.post("/candidates/{candidate_id}/applications", status_code=201)
     def identify_application(
         candidate_id: str, request: IdentifyApplicationRequest
