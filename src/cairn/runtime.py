@@ -11,6 +11,7 @@ from cairn.embeddings.service import EmbeddingService
 from cairn.evaluation.service import EvaluationService
 from cairn.integrations.github.service import GitHubService
 from cairn.llm.service import LLMService
+from cairn.notifications.service import NotificationService
 from cairn.profile.service import ProfileService
 from cairn.tailoring.service import TailoringService
 
@@ -28,6 +29,7 @@ class Runtime:
     applications: ApplicationService
     llm: LLMService
     embeddings: EmbeddingService
+    notifications: NotificationService
 
 
 def create_runtime(settings: Settings | None = None) -> Runtime:
@@ -47,4 +49,5 @@ def create_runtime(settings: Settings | None = None) -> Runtime:
         applications=ApplicationService(factory, settings),
         llm=llm,
         embeddings=EmbeddingService(factory, settings, llm),
+        notifications=NotificationService(factory),
     )
