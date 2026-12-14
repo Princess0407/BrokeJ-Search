@@ -10,7 +10,12 @@ import httpx
 from sqlalchemy import delete, or_, select
 from sqlalchemy.orm import Session
 
-from cairn.connectors import AshbyConnector, GreenhouseConnector, LeverConnector
+from cairn.connectors import (
+    AshbyConnector,
+    GreenhouseConnector,
+    LeverConnector,
+    RemotiveConnector,
+)
 from cairn.connectors.base import JobConnector
 from cairn.core.config import Settings
 from cairn.core.exceptions import NotFoundError, SourceBusyError
@@ -41,6 +46,7 @@ CONNECTORS: dict[str, type[JobConnector]] = {
     "greenhouse": GreenhouseConnector,
     "lever": LeverConnector,
     "ashby": AshbyConnector,
+    "remotive": RemotiveConnector,
 }
 
 
@@ -666,4 +672,101 @@ class DiscoveryService:
                     }
                     for source_run in run.source_runs
                 ],
+            }
+
+    def recover_interrupted_runs(self, stale_after_minutes: int = 15) -> dict[str, int]:
+        """P8 crash recovery: a run or source-run still marked "running" after
+        longer than any legitimate single attempt should take (bounded above by
+        the lease duration this module already uses) means the process that
+        owned it died without reporting completion. Mark it "interrupted" so it
+        stops polluting health/run-history as a phantom in-progress job, and
+        drop its lease so the source becomes immediately retryable instead of
+        waiting out the lease's own expiry.
+
+        This is a single-worker, local-first heuristic, not distributed
+        consensus: a source fetch that legitimately runs longer than
+        `stale_after_minutes` will be incorrectly marked interrupted even
+        though it is still working. Call this only on daemon startup, before
+        any new run begins — never while a run might legitimately be in
+        flight — to keep that false-positive window closed.
+        """
+        threshold = utcnow() - timedelta(minutes=stale_after_minutes)
+        recovered_runs = 0
+        recovered_source_runs = 0
+        with self.factory() as session, session.begin():
+            stuck_runs = list(
+                session.scalars(
+                    select(DiscoveryRun).where(
+                        DiscoveryRun.status == "running", DiscoveryRun.started_at < threshold
+                    )
+                )
+            )
+            for run in stuck_runs:
+                run.status = "interrupted"
+                run.completed_at = utcnow()
+                recovered_runs += 1
+                stuck_source_runs = list(
+                    session.scalars(
+                        select(SourceRun).where(
+                            SourceRun.discovery_run_id == run.id, SourceRun.status == "running"
+                        )
+                    )
+                )
+                for source_run in stuck_source_runs:
+                    source_run.status = "interrupted"
+                    source_run.completed_at = utcnow()
+                    source_run.error_code = "interrupted_by_restart"
+                    source_run.error_message = (
+                        "Recovered on daemon startup: exceeded staleness threshold "
+                        "without reporting completion."
+                    )
+                    recovered_source_runs += 1
+                    lease = session.get(SourceLease, source_run.source_id)
+                    if lease:
+                        session.delete(lease)
+        return {"discovery_runs": recovered_runs, "source_runs": recovered_source_runs}
+
+    def health_report(self) -> dict[str, Any]:
+        """Daemon health, for `cairn daemon health` / an API endpoint. Never
+        exposes raw payloads or credentials — only counts and status strings."""
+        with self.factory() as session:
+            last_run = session.scalar(
+                select(DiscoveryRun).order_by(DiscoveryRun.started_at.desc()).limit(1)
+            )
+            currently_running = session.scalar(
+                select(DiscoveryRun).where(DiscoveryRun.status == "running").limit(1)
+            )
+            pending_retries = len(
+                list(session.scalars(select(RetryItem).where(RetryItem.status == "pending")))
+            )
+            active_leases = list(session.scalars(select(SourceLease)))
+            now = utcnow()
+            stuck_runs = len(
+                list(
+                    session.scalars(
+                        select(DiscoveryRun).where(
+                            DiscoveryRun.status == "running",
+                            DiscoveryRun.started_at < now - timedelta(minutes=15),
+                        )
+                    )
+                )
+            )
+            return {
+                "last_run": (
+                    {
+                        "id": last_run.id,
+                        "trigger": last_run.trigger,
+                        "status": last_run.status,
+                        "started_at": last_run.started_at.isoformat(),
+                        "completed_at": (
+                            last_run.completed_at.isoformat() if last_run.completed_at else None
+                        ),
+                    }
+                    if last_run
+                    else None
+                ),
+                "currently_running": currently_running is not None,
+                "pending_retries": pending_retries,
+                "active_leases": len(active_leases),
+                "possibly_stuck_runs": stuck_runs,
             }
