@@ -63,6 +63,22 @@ def add_source(runtime, name="source"):
     )
 
 
+def test_remotive_is_a_registered_connector_type(runtime) -> None:
+    source_id = runtime.discovery.add_source(
+        SourceCreate(
+            name="remotive-backend",
+            connector_type="remotive",
+            board_identifier="backend",
+            company_name="Remotive",
+        )
+    )
+    connector = StaticConnector(
+        [ConnectorPage(jobs=[observation()], checkpoint={"complete": True})]
+    )
+    summary = asyncio.run(runtime.discovery.run(connector_overrides={source_id: connector}))
+    assert summary.sources_succeeded == 1
+
+
 def test_repeated_discovery_is_idempotent(runtime) -> None:
     source_id = add_source(runtime)
     connector = StaticConnector(

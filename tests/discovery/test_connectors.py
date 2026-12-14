@@ -5,7 +5,7 @@ from pathlib import Path
 import httpx
 import pytest
 
-from cairn.connectors import AshbyConnector, GreenhouseConnector, LeverConnector
+from cairn.connectors import AshbyConnector, GreenhouseConnector, LeverConnector, RemotiveConnector
 from cairn.core.exceptions import ConnectorError, ConnectorSchemaError
 
 
@@ -77,6 +77,51 @@ def test_ashby_fixture_filters_unlisted(fixture_dir: Path) -> None:
     asyncio.run(run())
 
 
+def test_remotive_fixture(fixture_dir: Path) -> None:
+    payload = json.loads((fixture_dir / "remotive.json").read_text())
+
+    async def run():
+        async with _client([payload]) as client:
+            pages = await _pages(RemotiveConnector(client, "", "Remotive"))
+            jobs = pages[0].jobs
+            assert len(jobs) == 2
+            assert jobs[0].work_arrangement == "remote"
+            assert jobs[0].company_name == "Fictional Example Co"  # trailing space stripped
+            assert jobs[0].employment_type == "full_time"
+            assert jobs[0].compensation == {"text": "$90k - $120k"}
+            assert "distributed APIs" in jobs[0].description_text
+            assert jobs[1].employment_type == "contract"  # freelance maps to contract
+            assert jobs[1].compensation is None  # empty salary string omitted
+
+    asyncio.run(run())
+
+
+def test_remotive_passes_search_category_company_filters(fixture_dir: Path) -> None:
+    payload = json.loads((fixture_dir / "remotive.json").read_text())
+    seen_params: dict[str, str] = {}
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen_params.update(dict(request.url.params))
+        return httpx.Response(200, json=payload)
+
+    async def run():
+        async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
+            connector = RemotiveConnector(
+                client,
+                "backend",
+                "Remotive",
+                {"category": "software-dev", "company_name_filter": "Fictional"},
+            )
+            await _pages(connector)
+
+    asyncio.run(run())
+    assert seen_params == {
+        "search": "backend",
+        "category": "software-dev",
+        "company_name": "Fictional",
+    }
+
+
 def test_malformed_provider_response_is_rejected() -> None:
     async def run():
         async with _client([{"not_jobs": []}]) as client:
@@ -126,6 +171,7 @@ def test_non_retryable_failure_surfaces() -> None:
         (GreenhouseConnector, {"jobs": []}),
         (LeverConnector, []),
         (AshbyConnector, {"jobs": []}),
+        (RemotiveConnector, {"jobs": []}),
     ],
 )
 def test_empty_provider_responses_terminate(connector_type, payload) -> None:
@@ -157,6 +203,8 @@ def test_empty_provider_responses_terminate(connector_type, payload) -> None:
                 ]
             },
         ),
+        (RemotiveConnector, {"jobs": [None]}),
+        (RemotiveConnector, {"jobs": [{"title": "Engineer", "url": "https://remotive.com/x"}]}),
     ],
 )
 def test_provider_schema_drift_raises_connector_error(connector_type, payload) -> None:
@@ -164,6 +212,28 @@ def test_provider_schema_drift_raises_connector_error(connector_type, payload) -
         async with _client([payload]) as client:
             with pytest.raises(ConnectorSchemaError):
                 await _pages(connector_type(client, "example", "Example"))
+
+    asyncio.run(run())
+
+
+def test_remotive_retries_after_rate_limit_then_succeeds(fixture_dir: Path) -> None:
+    payload = json.loads((fixture_dir / "remotive.json").read_text())
+
+    async def no_sleep(_delay: float) -> None:
+        return None
+
+    async def run():
+        async with _client([{}, payload], [429, 200]) as client:
+            pages = await _pages(
+                RemotiveConnector(
+                    client,
+                    "",
+                    "Remotive",
+                    {"retry_base_seconds": 0, "min_request_interval_seconds": 0},
+                    sleep=no_sleep,
+                )
+            )
+            assert len(pages[0].jobs) == 2
 
     asyncio.run(run())
 
