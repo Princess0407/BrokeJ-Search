@@ -68,6 +68,11 @@ def _parser() -> argparse.ArgumentParser:
     run.add_argument("--source-id", action="append")
     discovery_commands.add_parser("worker")
 
+    daemon = commands.add_parser("daemon")
+    daemon_commands = daemon.add_subparsers(dest="daemon_command", required=True)
+    daemon_commands.add_parser("health")
+    daemon_commands.add_parser("recover")
+
     notifications = commands.add_parser("notifications")
     notifications_commands = notifications.add_subparsers(
         dest="notifications_command", required=True
@@ -201,7 +206,14 @@ def main() -> None:
                 runtime.discovery,
                 runtime.settings.discovery_interval_minutes,
                 runtime.settings.scheduler_timezone,
+                notifications=runtime.notifications,
             ).start()
+        return
+    if args.command == "daemon":
+        if args.daemon_command == "health":
+            _print(runtime.discovery.health_report())
+        else:
+            _print(runtime.discovery.recover_interrupted_runs())
         return
     if args.command == "notifications":
         if args.notifications_command == "pending":
