@@ -3,6 +3,7 @@ from dataclasses import dataclass
 from sqlalchemy import Engine
 from sqlalchemy.orm import Session, sessionmaker
 
+from cairn.applications.service import ApplicationService
 from cairn.core.config import Settings, get_settings
 from cairn.database.base import make_engine, make_session_factory
 from cairn.discovery.service import DiscoveryService
@@ -25,6 +26,7 @@ class Runtime:
     evaluation: EvaluationService
     github: GitHubService
     tailoring: TailoringService
+    applications: ApplicationService
     llm: LLMService
     embeddings: EmbeddingService
     notifications: NotificationService
@@ -44,6 +46,7 @@ def create_runtime(settings: Settings | None = None) -> Runtime:
         evaluation=EvaluationService(factory),
         github=GitHubService(factory),
         tailoring=TailoringService(factory, settings),
+        applications=ApplicationService(factory, settings),
         llm=llm,
         embeddings=EmbeddingService(factory, settings, llm),
         notifications=NotificationService(factory),

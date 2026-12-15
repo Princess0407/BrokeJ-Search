@@ -7,7 +7,7 @@ from fastapi import FastAPI, HTTPException, Query
 from pydantic import BaseModel
 from sqlalchemy import text
 
-from cairn.core.exceptions import BrokeJError, NotFoundError
+from cairn.core.exceptions import BrokeJError, ConflictError, NotFoundError
 from cairn.discovery.schemas import SourceCreate
 from cairn.runtime import Runtime, create_runtime
 
@@ -31,13 +31,48 @@ class RejectResumeRequest(BaseModel):
     reason: str = ""
 
 
+class IdentifyApplicationRequest(BaseModel):
+    job_id: str
+
+
+class StartPreparationRequest(BaseModel):
+    tailored_resume_id: str | None = None
+    cover_letter_text: str | None = None
+
+
+class RejectApplicationRequest(BaseModel):
+    reason: str = ""
+
+
+class RecordOutcomeRequest(BaseModel):
+    outcome: str
+
+
+class SetVaultAnswerRequest(BaseModel):
+    question_text: str
+    answer_text: str
+    classification: str
+
+
+class AttachAnswerRequest(BaseModel):
+    question_text: str
+    answer_text: str
+    classification: str | None = None
+    reuse_from_vault: bool = True
+
+
 def create_app(runtime: Runtime | None = None) -> FastAPI:
     runtime = runtime or create_runtime()
     app = FastAPI(title="BrokeJ-Search API", version="0.1.0")
 
     @app.exception_handler(BrokeJError)
     async def handle_domain_error(_request: Any, exc: BrokeJError) -> Any:
-        status = 404 if isinstance(exc, NotFoundError) else 400
+        if isinstance(exc, NotFoundError):
+            status = 404
+        elif isinstance(exc, ConflictError):
+            status = 409
+        else:
+            status = 400
         return __import__("fastapi").responses.JSONResponse(
             status_code=status,
             content={"error": {"code": exc.code, "message": str(exc)}},
@@ -167,6 +202,96 @@ def create_app(runtime: Runtime | None = None) -> FastAPI:
     @app.get("/notifications/pending")
     def notifications_pending() -> list[dict[str, Any]]:
         return [n.model_dump(mode="json") for n in runtime.notifications.list_pending()]
+
+    @app.post("/candidates/{candidate_id}/applications", status_code=201)
+    def identify_application(
+        candidate_id: str, request: IdentifyApplicationRequest
+    ) -> dict[str, Any]:
+        return runtime.applications.identify(candidate_id, request.job_id).model_dump(mode="json")
+
+    @app.get("/candidates/{candidate_id}/applications")
+    def list_applications(candidate_id: str) -> list[dict[str, Any]]:
+        return [
+            a.model_dump(mode="json") for a in runtime.applications.list_for_candidate(candidate_id)
+        ]
+
+    @app.get("/applications/{application_id}")
+    def get_application(application_id: str) -> dict[str, Any]:
+        return runtime.applications.get(application_id).model_dump(mode="json")
+
+    @app.post("/applications/{application_id}/approve-preparation")
+    def approve_preparation(application_id: str) -> dict[str, Any]:
+        return runtime.applications.approve_preparation(application_id).model_dump(mode="json")
+
+    @app.post("/applications/{application_id}/start-preparation")
+    def start_preparation(application_id: str, request: StartPreparationRequest) -> dict[str, Any]:
+        return runtime.applications.start_preparation(
+            application_id, request.tailored_resume_id, request.cover_letter_text
+        ).model_dump(mode="json")
+
+    @app.post("/applications/{application_id}/mark-packet-ready")
+    def mark_packet_ready(application_id: str) -> dict[str, Any]:
+        return runtime.applications.mark_packet_ready(application_id).model_dump(mode="json")
+
+    @app.post("/applications/{application_id}/start-review")
+    def start_review(application_id: str) -> dict[str, Any]:
+        return runtime.applications.start_review(application_id).model_dump(mode="json")
+
+    @app.post("/applications/{application_id}/approve-submission")
+    def approve_submission(application_id: str) -> dict[str, Any]:
+        return runtime.applications.approve_submission(application_id).model_dump(mode="json")
+
+    @app.post("/applications/{application_id}/prepare-handoff")
+    def prepare_handoff(application_id: str) -> dict[str, Any]:
+        return runtime.applications.prepare_handoff(application_id).model_dump(mode="json")
+
+    @app.post("/applications/{application_id}/confirm-submitted")
+    def confirm_submitted(application_id: str) -> dict[str, Any]:
+        return runtime.applications.confirm_submitted(application_id).model_dump(mode="json")
+
+    @app.post("/applications/{application_id}/outcome")
+    def record_outcome(application_id: str, request: RecordOutcomeRequest) -> dict[str, Any]:
+        return runtime.applications.record_outcome(application_id, request.outcome).model_dump(
+            mode="json"
+        )
+
+    @app.post("/applications/{application_id}/reject")
+    def reject_application(
+        application_id: str, request: RejectApplicationRequest
+    ) -> dict[str, Any]:
+        return runtime.applications.reject(application_id, request.reason).model_dump(mode="json")
+
+    @app.put("/candidates/{candidate_id}/answer-vault")
+    def set_vault_answer(candidate_id: str, request: SetVaultAnswerRequest) -> dict[str, Any]:
+        return runtime.applications.set_vault_answer(
+            candidate_id, request.question_text, request.answer_text, request.classification
+        ).model_dump(mode="json")
+
+    @app.get("/candidates/{candidate_id}/answer-vault")
+    def list_vault_answers(candidate_id: str) -> list[dict[str, Any]]:
+        return [
+            a.model_dump(mode="json") for a in runtime.applications.list_vault_answers(candidate_id)
+        ]
+
+    @app.post("/applications/{application_id}/answers", status_code=201)
+    def attach_answer(application_id: str, request: AttachAnswerRequest) -> dict[str, Any]:
+        return runtime.applications.attach_answer(
+            application_id,
+            request.question_text,
+            request.answer_text,
+            request.classification,
+            request.reuse_from_vault,
+        ).model_dump(mode="json")
+
+    @app.get("/applications/{application_id}/answers")
+    def list_answers(application_id: str) -> list[dict[str, Any]]:
+        return [
+            a.model_dump(mode="json") for a in runtime.applications.list_answers(application_id)
+        ]
+
+    @app.post("/applications/{application_id}/answers/{answer_id}/review")
+    def review_answer(application_id: str, answer_id: str) -> dict[str, Any]:
+        return runtime.applications.review_answer(answer_id).model_dump(mode="json")
 
     return app
 
