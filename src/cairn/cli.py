@@ -75,6 +75,59 @@ def _parser() -> argparse.ArgumentParser:
     notifications_commands.add_parser("pending")
     notifications_commands.add_parser("deliver")
 
+    application = commands.add_parser("application")
+    application_commands = application.add_subparsers(dest="application_command", required=True)
+    identify = application_commands.add_parser("identify")
+    identify.add_argument("--candidate", required=True)
+    identify.add_argument("--job-id", required=True)
+    for name in (
+        "approve-preparation",
+        "mark-packet-ready",
+        "start-review",
+        "approve-submission",
+        "prepare-handoff",
+        "confirm-submitted",
+        "show",
+    ):
+        sub = application_commands.add_parser(name)
+        sub.add_argument("--application-id", required=True)
+    start_prep = application_commands.add_parser("start-preparation")
+    start_prep.add_argument("--application-id", required=True)
+    start_prep.add_argument("--tailored-resume-id")
+    start_prep.add_argument("--cover-letter")
+    outcome = application_commands.add_parser("record-outcome")
+    outcome.add_argument("--application-id", required=True)
+    outcome.add_argument("--outcome", required=True)
+    reject = application_commands.add_parser("reject")
+    reject.add_argument("--application-id", required=True)
+    reject.add_argument("--reason", default="")
+    list_apps = application_commands.add_parser("list")
+    list_apps.add_argument("--candidate", required=True)
+
+    vault = commands.add_parser("vault")
+    vault_commands = vault.add_subparsers(dest="vault_command", required=True)
+    set_answer = vault_commands.add_parser("set-answer")
+    set_answer.add_argument("--candidate", required=True)
+    set_answer.add_argument("--question", required=True)
+    set_answer.add_argument("--answer", required=True)
+    set_answer.add_argument(
+        "--classification",
+        required=True,
+        choices=["ordinary", "personal", "sensitive", "highly_sensitive"],
+    )
+    list_answers = vault_commands.add_parser("list-answers")
+    list_answers.add_argument("--candidate", required=True)
+    attach = vault_commands.add_parser("attach-answer")
+    attach.add_argument("--application-id", required=True)
+    attach.add_argument("--question", required=True)
+    attach.add_argument("--answer", required=True)
+    attach.add_argument("--classification")
+    attach.add_argument("--no-reuse", action="store_true")
+    review = vault_commands.add_parser("review-answer")
+    review.add_argument("--answer-id", required=True)
+    app_answers = vault_commands.add_parser("list-application-answers")
+    app_answers.add_argument("--application-id", required=True)
+
     serve = commands.add_parser("serve")
     serve.add_argument("--host", default="127.0.0.1")
     serve.add_argument("--port", type=int, default=8000)
@@ -155,6 +208,99 @@ def main() -> None:
             _print([n.model_dump(mode="json") for n in runtime.notifications.list_pending()])
         else:
             _print(runtime.notifications.deliver_pending())
+        return
+    if args.command == "application":
+        cmd = args.application_command
+        if cmd == "identify":
+            _print(
+                runtime.applications.identify(args.candidate, args.job_id).model_dump(mode="json")
+            )
+        elif cmd == "list":
+            _print(
+                [
+                    a.model_dump(mode="json")
+                    for a in runtime.applications.list_for_candidate(args.candidate)
+                ]
+            )
+        elif cmd == "approve-preparation":
+            _print(
+                runtime.applications.approve_preparation(args.application_id).model_dump(
+                    mode="json"
+                )
+            )
+        elif cmd == "start-preparation":
+            _print(
+                runtime.applications.start_preparation(
+                    args.application_id, args.tailored_resume_id, args.cover_letter
+                ).model_dump(mode="json")
+            )
+        elif cmd == "mark-packet-ready":
+            _print(
+                runtime.applications.mark_packet_ready(args.application_id).model_dump(mode="json")
+            )
+        elif cmd == "start-review":
+            _print(runtime.applications.start_review(args.application_id).model_dump(mode="json"))
+        elif cmd == "approve-submission":
+            _print(
+                runtime.applications.approve_submission(args.application_id).model_dump(mode="json")
+            )
+        elif cmd == "prepare-handoff":
+            _print(
+                runtime.applications.prepare_handoff(args.application_id).model_dump(mode="json")
+            )
+        elif cmd == "confirm-submitted":
+            _print(
+                runtime.applications.confirm_submitted(args.application_id).model_dump(mode="json")
+            )
+        elif cmd == "record-outcome":
+            _print(
+                runtime.applications.record_outcome(args.application_id, args.outcome).model_dump(
+                    mode="json"
+                )
+            )
+        elif cmd == "reject":
+            _print(
+                runtime.applications.reject(args.application_id, args.reason).model_dump(
+                    mode="json"
+                )
+            )
+        else:
+            _print(runtime.applications.get(args.application_id).model_dump(mode="json"))
+        return
+    if args.command == "vault":
+        cmd = args.vault_command
+        if cmd == "set-answer":
+            _print(
+                runtime.applications.set_vault_answer(
+                    args.candidate, args.question, args.answer, args.classification
+                ).model_dump(mode="json")
+            )
+        elif cmd == "list-answers":
+            _print(
+                [
+                    a.model_dump(mode="json")
+                    for a in runtime.applications.list_vault_answers(args.candidate)
+                ]
+            )
+        elif cmd == "attach-answer":
+            _print(
+                runtime.applications.attach_answer(
+                    args.application_id,
+                    args.question,
+                    args.answer,
+                    args.classification,
+                    not args.no_reuse,
+                ).model_dump(mode="json")
+            )
+        elif cmd == "review-answer":
+            _print(runtime.applications.review_answer(args.answer_id).model_dump(mode="json"))
+        else:
+            _print(
+                [
+                    a.model_dump(mode="json")
+                    for a in runtime.applications.list_answers(args.application_id)
+                ]
+            )
         return
     uvicorn.run("cairn.api:app", host=args.host, port=args.port, reload=False)
 

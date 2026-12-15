@@ -11,6 +11,8 @@ from cairn.core.exceptions import NotFoundError
 from cairn.database.models import (
     Candidate,
     CandidateDetail,
+    DerivationInput,
+    DerivationRecord,
     Job,
     TailoredResume,
     new_id,
@@ -121,6 +123,17 @@ class TailoringService:
             plan_json = plan.model_dump(mode="json")
             tex_hash = hashlib.sha256(source_tex.encode()).hexdigest()[:16] if source_tex else None
 
+            # P3 provenance integration: a relational record of exactly which profile
+            # version (and template, if any) produced this generation, mirroring the
+            # pattern evaluation.service already uses for qualification_assessments.
+            derivation_rec = DerivationRecord(engine_version=ENGINE_VERSION)
+            session.add(derivation_rec)
+            session.flush()
+            session.add(
+                DerivationInput(derivation_record_id=derivation_rec.id, profile_version_id=pv_id)
+            )
+            session.flush()
+
             if existing:
                 # Update in place (not approved, so safe to regenerate)
                 existing.content_snapshot = plan_json
@@ -130,6 +143,7 @@ class TailoringService:
                 existing.compilation_log = compilation.log
                 existing.pdf_path = compilation.pdf_path
                 existing.change_report = change_report.model_dump(mode="json")
+                existing.derivation_record_id = derivation_rec.id
                 row = existing
             else:
                 row = TailoredResume(
@@ -137,6 +151,7 @@ class TailoringService:
                     candidate_id=candidate_id,
                     job_id=job_id,
                     profile_version_id=pv_id,
+                    derivation_record_id=derivation_rec.id,
                     engine_version=ENGINE_VERSION,
                     content_snapshot=plan_json,
                     source_tex=source_tex,
@@ -240,6 +255,7 @@ class TailoringService:
             candidate_id=row.candidate_id,
             job_id=row.job_id,
             profile_version_id=row.profile_version_id,
+            derivation_record_id=row.derivation_record_id,
             engine_version=row.engine_version,
             source_tex=row.source_tex,
             compilation=compilation,
