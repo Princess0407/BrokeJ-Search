@@ -71,6 +71,10 @@ def test_review_answers_modal_confirms_and_unblocks_handoff(runtime, resume_path
             await pilot.pause()
             await pilot.press("enter")
             await pilot.pause()
+            await app.workers.wait_for_complete()
+            await pilot.pause()
+            assert isinstance(app.screen, JobDetailScreen)
+            assert app.screen._application_id == application_id
 
             app.screen.query_one("#review_answers", Button).press()
             await pilot.pause()
