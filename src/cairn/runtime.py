@@ -10,6 +10,7 @@ from cairn.discovery.service import DiscoveryService
 from cairn.embeddings.service import EmbeddingService
 from cairn.evaluation.service import EvaluationService
 from cairn.integrations.github.service import GitHubService
+from cairn.llm.credential_store import CredentialStore
 from cairn.llm.service import LLMService
 from cairn.notifications.service import NotificationService
 from cairn.profile.service import ProfileService
@@ -32,11 +33,13 @@ class Runtime:
     notifications: NotificationService
 
 
-def create_runtime(settings: Settings | None = None) -> Runtime:
+def create_runtime(
+    settings: Settings | None = None, *, llm_credential_store: CredentialStore | None = None
+) -> Runtime:
     settings = settings or get_settings()
     engine = make_engine(settings)
     factory = make_session_factory(engine)
-    llm = LLMService(factory, settings)
+    llm = LLMService(factory, settings, credential_store=llm_credential_store)
     return Runtime(
         settings=settings,
         engine=engine,
