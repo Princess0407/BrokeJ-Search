@@ -9,6 +9,8 @@ from __future__ import annotations
 from cairn.core.exceptions import BrokeJError, LocalityError
 from cairn.llm.service import LLMService
 from cairn.runtime import Runtime
+from cairn.tui.provider_sync import apply_persisted_providers
+from cairn.tui.workspace import ProviderEntry, WorkspaceConfig
 
 
 class _FakeCredentialStore:
@@ -98,3 +100,36 @@ def test_test_connectivity_rejects_unknown_provider(runtime: Runtime) -> None:
     except BrokeJError:
         raised = True
     assert raised
+
+
+def test_apply_persisted_providers_replays_local_and_hosted_entries(runtime: Runtime) -> None:
+    llm, store = _llm_with_fake_store(runtime)
+    store.set("hosted:acme:api_key", "sk-stored")
+    config = WorkspaceConfig(
+        llm_providers=[
+            ProviderEntry(
+                kind="local", name="local", base_url="http://127.0.0.1:11434/v1", model="llama3"
+            ),
+            ProviderEntry(
+                kind="hosted", name="acme", base_url="https://api.acme.invalid/v1", model="m"
+            ),
+        ]
+    )
+    apply_persisted_providers(llm, config)
+    assert "local" in llm.providers
+    assert "acme" in llm.providers
+
+
+def test_apply_persisted_providers_skips_hosted_entry_with_no_stored_key(
+    runtime: Runtime,
+) -> None:
+    llm, _ = _llm_with_fake_store(runtime)
+    config = WorkspaceConfig(
+        llm_providers=[
+            ProviderEntry(
+                kind="hosted", name="acme", base_url="https://api.acme.invalid/v1", model="m"
+            ),
+        ]
+    )
+    apply_persisted_providers(llm, config)
+    assert "acme" not in llm.providers
