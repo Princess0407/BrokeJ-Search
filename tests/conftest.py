@@ -22,6 +22,23 @@ _gen = importlib.util.module_from_spec(_gen_spec)  # type: ignore[arg-type]
 _gen_spec.loader.exec_module(_gen)  # type: ignore[union-attr]
 
 
+class FakeCredentialStore:
+    """In-memory stand-in for the OS keyring, so tests never touch a real
+    keychain (and don't fail in CI, where no keyring backend exists)."""
+
+    def __init__(self) -> None:
+        self._data: dict[str, str] = {}
+
+    def set(self, key: str, value: str) -> None:
+        self._data[key] = value
+
+    def get(self, key: str) -> str | None:
+        return self._data.get(key)
+
+    def delete(self, key: str) -> None:
+        self._data.pop(key, None)
+
+
 @pytest.fixture
 def runtime(tmp_path: Path) -> Iterator[Runtime]:
     database_url = f"sqlite:///{tmp_path / 'test.db'}"
@@ -36,7 +53,7 @@ def runtime(tmp_path: Path) -> Iterator[Runtime]:
         source_storage=tmp_path / "sources",
         workspace_config_path=tmp_path / "workspace.json",
     )
-    value = create_runtime(settings)
+    value = create_runtime(settings, llm_credential_store=FakeCredentialStore())
     yield value
     value.engine.dispose()
     if previous is None:

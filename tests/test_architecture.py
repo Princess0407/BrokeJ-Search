@@ -72,6 +72,42 @@ def test_profile_does_not_import_apscheduler() -> None:
     assert not bad, f"cairn.profile imports apscheduler: {bad}"
 
 
+def test_applications_does_not_import_driving_adapters() -> None:
+    bad = _package_imports(_cairn("applications")) & DRIVING_ADAPTERS
+    assert not bad, f"cairn.applications imports driving adapters: {bad}"
+
+
+def test_applications_does_not_import_apscheduler() -> None:
+    bad = _package_imports(_cairn("applications")) & INFRA_FORBIDDEN_IN_DOMAIN
+    assert not bad, f"cairn.applications imports apscheduler: {bad}"
+
+
+def test_notifications_does_not_import_driving_adapters() -> None:
+    bad = _package_imports(_cairn("notifications")) & DRIVING_ADAPTERS
+    assert not bad, f"cairn.notifications imports driving adapters: {bad}"
+
+
+def test_notifications_does_not_import_apscheduler() -> None:
+    bad = _package_imports(_cairn("notifications")) & INFRA_FORBIDDEN_IN_DOMAIN
+    assert not bad, f"cairn.notifications imports apscheduler: {bad}"
+
+
+def test_tui_does_not_import_apscheduler_or_fastapi() -> None:
+    bad = _package_imports(_cairn("tui")) & ({"apscheduler", "fastapi", "uvicorn"})
+    assert not bad, f"cairn.tui imports another adapter's framework: {bad}"
+
+
+def test_tui_does_not_import_sqlalchemy_or_models_directly() -> None:
+    """P6 screens must call through application services only — never raw SQL
+    or ORM models, which would reimplement domain logic in a driving adapter."""
+    bad = _package_imports(_cairn("tui")) & {"sqlalchemy", "alembic"}
+    assert not bad, f"cairn.tui imports persistence machinery directly: {bad}"
+    for path, full_import in _full_imports(_cairn("tui")):
+        assert "cairn.database.models" not in full_import, (
+            f"{path} imports ORM models directly: {full_import}"
+        )
+
+
 def test_discovery_does_not_import_apscheduler() -> None:
     bad = _package_imports(_cairn("discovery")) & {"apscheduler"}
     assert not bad, f"cairn.discovery imports apscheduler: {bad}"

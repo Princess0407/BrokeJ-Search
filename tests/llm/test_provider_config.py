@@ -6,12 +6,11 @@ actual secret storage."""
 
 from __future__ import annotations
 
-from cairn.tui.provider_sync import apply_persisted_providers
-from cairn.tui.workspace import ProviderEntry, WorkspaceConfig
-
 from cairn.core.exceptions import BrokeJError, LocalityError
 from cairn.llm.service import LLMService
 from cairn.runtime import Runtime
+from cairn.tui.provider_sync import apply_persisted_providers
+from cairn.tui.workspace import ProviderEntry, WorkspaceConfig
 
 
 class _FakeCredentialStore:
@@ -121,7 +120,9 @@ def test_apply_persisted_providers_replays_local_and_hosted_entries(runtime: Run
     assert "acme" in llm.providers
 
 
-def test_apply_persisted_providers_skips_hosted_entry_with_no_stored_key(runtime: Runtime) -> None:
+def test_apply_persisted_providers_skips_hosted_entry_with_no_stored_key(
+    runtime: Runtime,
+) -> None:
     llm, _ = _llm_with_fake_store(runtime)
     config = WorkspaceConfig(
         llm_providers=[

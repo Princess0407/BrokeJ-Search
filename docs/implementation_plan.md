@@ -21,7 +21,7 @@ Last reviewed: 2026-11-22
 
 ---
 
-## P0 — Architecture freeze and documentation
+## P0 Architecture freeze and documentation
 
 **Goal**: Settle the nine foundational ADRs. Produce a consistent, honest documentation set. No implementation code changes.
 

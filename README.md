@@ -1,6 +1,6 @@
 # Cairn
 
-Cairn (formerly BrokeJ-Search) is a local-first job-search assistant that discovers permitted opportunities, evaluates them against a candidate's versioned career evidence and preferences, prepares transparent application materials, and keeps consequential decisions under explicit human control.
+Cairn is a local-first job-search assistant that discovers permitted opportunities, evaluates them against a candidate's versioned career evidence and preferences, prepares transparent application materials, and keeps consequential decisions under explicit human control.
 
 It runs entirely on your machine. It does not submit applications. It does not send your data to any external service unless you explicitly configure a remote inference provider.
 
@@ -140,7 +140,7 @@ uv run mypy src
 
 ## Licence
 
-Apache-2.0. See [LICENSE](LICENSE).
+Apache-2.0. See (LICENSE).
 
 ## Documentation
 
