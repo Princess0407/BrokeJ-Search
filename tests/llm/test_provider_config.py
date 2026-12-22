@@ -6,11 +6,12 @@ actual secret storage."""
 
 from __future__ import annotations
 
+from cairn.tui.provider_sync import apply_persisted_providers
+from cairn.tui.workspace import ProviderEntry, WorkspaceConfig
+
 from cairn.core.exceptions import BrokeJError, LocalityError
 from cairn.llm.service import LLMService
 from cairn.runtime import Runtime
-from cairn.tui.provider_sync import apply_persisted_providers
-from cairn.tui.workspace import ProviderEntry, WorkspaceConfig
 
 
 class _FakeCredentialStore:
